@@ -47,6 +47,10 @@ candidates for 1.0.0.
 - **Changed: a game over exits 0** in one-pass runs (`--replay`,
   `--record-inputs`, `--play-frames`), as a boss-level game over already
   did.  Exit 1 now means only that the game stopped on an error.
+- **Fixed: starting the KNULLI port no longer freezes the TrimUI Smart Pro.**
+  The launcher script could set off a bug in that firmware's storage layer,
+  and the whole device stopped on a black screen until a forced restart.
+  The launcher no longer does what sets it off.
 - **Fixed: smooth motion on handhelds, and on every vsync display.**
   Handhelds with KMSDRM displays (the A12, A13, R36S) drew two pictures a
   tick: the check that keeps vsync on there never matched SDL's name for the

@@ -192,5 +192,28 @@ for want in 'XDG_CONFIG_HOME="$PWD/conf"' 'OLDUVAI_BUG_DIR="$PWD/bug_reports"' \
     grep -qF -- "$want" "$A/Olduvai.sh" || { echo "FAIL: launcher lacks: $want"; fail=1; }
 done
 
+# 12. No command substitution or pipe in the launcher.  On the TrimUI's 4.9
+#     kernel every open on the card's FUSE mount can read a stale memory page
+#     as a path; a pipe that carried "/userdata/..." leaves such a page, and the
+#     card's file system then waits on itself until a forced restart.
+#     tee and dirname are the easy ways to bring it back.
+for l in "$T/out/Olduvai.sh" "$A/Olduvai.sh"; do
+    bad=$(grep -v '^[[:space:]]*#' "$l" | sed 's/||//g' | grep -nE '\$\(|`|\||[<>]\(' || true)
+    if [ -n "$bad" ]; then echo "FAIL: launcher pipes or substitutes: $bad"; fail=1; fi
+done
+
+# 13. The launcher finds its folder however it is called: an absolute path (the
+#     Ports menu), a relative one, and a bare name from its own folder.
+printf '#!/bin/sh\npwd -P\n' > "$A/olduvai/olduvai"; chmod +x "$A/olduvai/olduvai"
+want=$(cd "$A/olduvai" && pwd -P)
+for how in "/|$A/Olduvai.sh" "$T|a12/Olduvai.sh" "$A|Olduvai.sh"; do
+    rm -f "$A/olduvai/log.txt"
+    (cd "${how%%|*}" && bash "${how#*|}") || true
+    got=$(cat "$A/olduvai/log.txt" 2>/dev/null || true)
+    if [ "$got" != "$want" ]; then
+        echo "FAIL: launcher called as '${how#*|}' ran in '$got'"; fail=1
+    fi
+done
+
 [ "$fail" -eq 0 ] && echo "port_bundle: OK"
 exit "$fail"
