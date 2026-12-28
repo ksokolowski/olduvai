@@ -28,7 +28,7 @@
 #   SDL_VIDEODRIVER=dummy XDG_CONFIG_HOME=$(mktemp -d) \
 #   OLDUVAI_WS_FORCE_MARGIN=64 OLDUVAI_BOSS_PAUSE_SHOT=/tmp/bps.png \
 #   ./build/release/olduvai --play --level 2 --render-scale 2 \
-#       --window 896x400 --enhanced --hd-profile mmpx --aspect widescreen \
+#       --window 896x400 --enhanced --hd-profile mmpx --dedither off --colour original --aspect widescreen \
 #       --game-dir <game_dir>
 #
 # Skip (77) when game data or the binary is absent.
@@ -62,7 +62,7 @@ CFG_DIR="$(mktemp -d /tmp/olduvai_cfg.XXXXXX)"
 XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_WS_FORCE_MARGIN=64 \
     OLDUVAI_BOSS_PAUSE_SHOT="${SHOT}" timeout 90 \
     "${BINARY}" --play --level 2 --render-scale 2 --window 896x400 \
-    --enhanced --hd-profile mmpx --aspect widescreen \
+    --enhanced --hd-profile mmpx --dedither off --colour original --aspect widescreen \
     --game-dir "${GAME_DIR}" >"${ERR}" 2>&1
 rm -rf "${CFG_DIR}"
 

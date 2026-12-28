@@ -12,6 +12,8 @@
 #include "presentation/render/frame_presenter.hpp"
 #include "presentation/render/widescreen_presenter.hpp"
 #include "presentation/sequence/secret_slide.hpp"
+#include "presentation/sequence/transition_geometry.hpp"   // side_entry
+#include "systems/margin_walkers.hpp"   // hand_over_walkers
 #include "presentation/sequence/transition_players.hpp"
 #include "systems/transitions.hpp"
 
@@ -172,18 +174,29 @@ void step9_screen_change(Loaded& g, const PrevFrame& pf,
     if (c.kind == TransitionKind::kPan) trans.dir = c.dir;
     // kind 1: continuous panorama pan for a simple +-1 surface step; anything
     // else (cave/secret, non-adjacent, level wrap) uses the two-buffer slide.
-    trans.panorama =
-        c.kind == TransitionKind::kPan && !g.state.cave_flag &&
-        !g.state.secret_flag && g.state.current_screen < 100 &&
-        pf.screen < 100 && std::abs(g.state.current_screen - pf.screen) == 1 &&
-        (trans.dir == 'R' || trans.dir == 'L');
+    const bool side = side_entry(pf.screen, g.state.current_screen,
+                                 g.state.cave_flag != 0,
+                                 g.state.secret_flag != 0, c.kind);
+    trans.panorama = side && (trans.dir == 'R' || trans.dir == 'L');
     trans.slide_old_wide_ok = false;   // rebuilt by a slide's capture
     capture_outgoing(g, trans, fp, fb);
     const WideOutgoing wide = compose_outgoing_wide(g, pf, trans, wsp);
     // The L3 trunk-descent branch does its own clear/bind and never reaches
     // here.
     systems::clear_per_screen_state(g.state);
+    const systems::MarginWalkers before = g.state.margin;
     bind_screen(g, g.state.current_screen);
+    // Live: the monsters walked into carry on from their margin stand-ins.
+    const bool respawned = g.state.respawn_screen_change;
+    g.state.respawn_screen_change = false;
+    if (systems::hand_over_applies(before.mode, g.state.margin.mode,
+                                   trans.panorama, respawned)) {
+        const systems::MarginSide& from =
+            trans.dir == 'R' ? before.right : before.left;
+        if (from.screen == g.state.current_screen)
+            systems::hand_over_walkers(from, g.state.entities, trans.dir,
+                                       g.state.player.y);
+    }
     wsp.update_cache();   // recompute peek for the new screen
     g.state.screen_change = false;
 

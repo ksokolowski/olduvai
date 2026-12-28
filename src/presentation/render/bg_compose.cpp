@@ -17,6 +17,8 @@
 #include <deque>
 
 #include "core/game_tables.hpp"
+#include "enhance/colour_look.hpp"           // colour_look, a cache key input
+#include "enhance/dedither.hpp"              // dedither, a cache key input
 #include "enhance/incremental_upscale.hpp"   // LazyUpscaler
 #include "enhance/upscale.hpp"
 #include "presentation/render/edge_margin_policy.hpp"
@@ -169,6 +171,8 @@ std::uint64_t static_bg_key(const systems::SystemsState& state,
     mix(state.secret_flag ? 1u : 0u);
     mix(static_cast<std::uint64_t>(scale));
     for (const char c : profile) mix(static_cast<unsigned char>(c));
+    mix(static_cast<std::uint64_t>(enhance::dedither()));   // a process-wide upscale input
+    mix(static_cast<std::uint64_t>(enhance::colour_look()));   // likewise
     mix(a.visual_background ? 1u : 0u);
     mix(static_cast<std::uint64_t>(a.bg_fill_index) + 1);
     for (const Rgb& c : a.palette) { mix(c.r); mix(c.g); mix(c.b); }

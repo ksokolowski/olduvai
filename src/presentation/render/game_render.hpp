@@ -187,6 +187,12 @@ void draw_background(
     const LevelRenderAssets& assets,
     const std::function<void(RenderTarget&)>& post_background_hook = nullptr);
 
+// One entity's sprite where the game places it (KO foot alignment, windups,
+// bottom-aligned types, composites).  The widescreen margins draw their
+// neighbours' monsters through it, shifted by t.origin_x.
+void draw_entity(RenderTarget& t, const LevelRenderAssets& assets,
+                 const core::Entity& e);
+
 // Foreground pass: entities, secret spring, hazards/popups, death halo, player
 // (+ weapon).  State changes honour t.advance_state.
 void draw_entities(

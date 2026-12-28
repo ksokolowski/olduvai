@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "enhance/colour_look.hpp"
+#include "enhance/dedither.hpp"
 #include "enhance/mmpx.hpp"
 #include "enhance/omniscale.hpp"
 #include "enhance/pixel_scalers.hpp"
@@ -214,7 +216,16 @@ std::vector<std::uint8_t> upscale_rgba(const std::vector<std::uint8_t>& px,
                                        int w, int h, int scale,
                                        const std::string& profile) {
     const auto t0 = std::chrono::steady_clock::now();
-    auto out = upscale_rgba_impl(px, w, h, scale, profile);
+    // De-dither before the scaler sees the pattern, then the colour look;
+    // Classic (scale 1) never.
+    const Dedither mode = dedither();
+    const ColourLook look = colour_look();
+    std::vector<std::uint8_t> smoothed;
+    if (scale > 1 && (mode != Dedither::kOff || look != ColourLook::kOriginal)) {
+        dedither_look_rgba(px, smoothed, w, h, mode, look);
+    }
+    auto out = upscale_rgba_impl(smoothed.empty() ? px : smoothed, w, h, scale,
+                                 profile);
     const double ms =
         std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - t0).count();

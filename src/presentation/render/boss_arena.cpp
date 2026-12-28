@@ -349,12 +349,45 @@ void BossArenaPresenter::present_any(bool draw_lives, bool do_present) {
 
 void BossArenaPresenter::show_native(const FrameBuffer& f) {
     SDL_Renderer* const ren = surface_.ren();
-    surface_.upload(f.px, 320, LevelSurface::Res::kNative);
-    if (ws_.active)
-        surface_.show_pillarboxed(ws_.M);
-    else
-        surface_.show(surface_.tex());
+    if (f.w > 320 && f.w == ws_.w && wide_ready()) {
+        surface_.upload(f.px, ws_.w, LevelSurface::Res::kNative);
+        surface_.show(ws_.wtex());
+    } else {
+        surface_.upload(f.px, 320, LevelSurface::Res::kNative);
+        if (ws_.active)
+            surface_.show_pillarboxed(ws_.M);
+        else
+            surface_.show(surface_.tex());
+    }
     present_output(ren);
+}
+
+// Widescreen: rebuild the frozen arena as the live fight does: mirror the
+// clean background (reflect_pure, 0.10 edge gradient), then draw the sprites
+// once at origin_x = ws_.M.  Mirroring the composed frame would reflect live
+// sprites into the margins.
+std::function<FrameBuffer(const FrameBuffer&)> BossArenaPresenter::form_widen(
+    std::function<void(RenderTarget&)> render_sprites) {
+    return [this, draw = std::move(render_sprites)](const FrameBuffer& f) {
+        return frozen_wide_native(f, draw);
+    };
+}
+
+FrameBuffer BossArenaPresenter::frozen_wide_native(
+    const FrameBuffer& center,
+    const std::function<void(RenderTarget&)>& render_sprites) {
+    if (!surface_.hd() || !wide_ready() || wide_w() <= 320) return center;
+    std::vector<std::uint8_t> wbuf =
+        compose_wide_native([&](RenderTarget& wrt) {
+            // The same three fields the live wide compose feeds, so the
+            // frozen edge matches it byte for byte.
+            apply_smooth(wrt);
+            render_sprites(wrt);
+        });
+    FrameBuffer wide{wide_w(), 200};
+    if (wbuf.size() != wide.px.size()) return center;   // pillarbox fallback
+    wide.px = std::move(wbuf);
+    return wide;
 }
 
 void BossArenaPresenter::capture_shot(const std::string& path,
@@ -400,7 +433,6 @@ void BossArenaPresenter::show_pause(
     const std::vector<formats::Sprite>& charset, const formats::Sprite* bone,
     const std::vector<formats::Rgb>* bone_palette) {
     SDL_Texture* const tex = surface_.tex();
-    const bool hd = surface_.hd();
     const int hd_scale = surface_.hd_scale();
     enhance::HdText& text = surface_.hd_text();
     LogicalSize& lsz = surface_.lsz();
@@ -421,29 +453,9 @@ void BossArenaPresenter::show_pause(
     // into the native buffer.
     const bool menu_use_vector = surface_.use_hd_text();
 
-    // Widescreen: rebuild the frozen arena as the live fight does:
-    // mirror the clean background (reflect_pure, 0.10 edge gradient),
-    // then draw the sprites once at origin_x = ws_.M.  Mirroring the
-    // composed frame would reflect live sprites into the margins.
-    FrameBuffer wide_pf;
-    bool wide_pause = hd && wide_ready() && wide_w() > 320;
-    if (wide_pause) {
-        std::vector<std::uint8_t> wbuf =
-            compose_wide_native([&](RenderTarget& wrt) {
-                // The same three fields the live wide compose feeds, so
-                // the paused edge matches it byte for byte.
-                apply_smooth(wrt);
-                render_sprites(wrt);
-            });
-        wide_pf = FrameBuffer{wide_w(), 200};
-        if (wbuf.size() == wide_pf.px.size()) {
-            wide_pf.px = std::move(wbuf);
-        } else {
-            wide_pause = false;   // give up → pillarbox fallback
-        }
-    }
-
-    FrameBuffer& menu_fb = wide_pause ? wide_pf : pf;
+    // Widescreen: the frozen arena rebuilt wide, as the live fight draws it.
+    FrameBuffer menu_fb = frozen_wide_native(pf, render_sprites);
+    const bool wide_pause = menu_fb.w > 320;
     if (confirm.is_open()) {
         // The confirm dialog replaces the menu while open.
         draw_confirm(menu_fb, confirm, charset, /*dim=*/true,

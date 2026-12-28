@@ -48,12 +48,16 @@ struct StagingBindings : MenuBindings {
     std::map<std::string, std::string> mem;
     SettingsSession* session = nullptr;    // batched staging (set post-ctor)
     DisplaySettings cur;                   // rt snapshot at menu entry
-    // The aspect at menu entry, so allowed_values keeps offering "widescreen"
-    // to someone who arrived with it (DisplaySettings has no aspect).
-    std::string aspect_at_entry;
+    // The picture shape (keep, 4:3, stretch) Widescreen returns to when it
+    // is turned off: the last one picked, or the one at menu entry.
+    std::string aspect_shape = play_defaults().aspect;
     // Which Sound card choices this machine can play (probe_sound_cards);
     // the row offers only those.  Default: the always-present cards.
     SoundCardAvail sound_avail;
+    // Fills sound_avail on the row's first use, not at attach: listing MIDI
+    // ports opens CoreMIDI, about 0.7 s on macOS, which every level start
+    // paid.  Null once run, or when nothing attached.
+    std::function<SoundCardAvail()> probe_sound;
     // The layout "Reset" returns the pad to: the device family's.
     std::string default_layout = "xbox";
     // Render scale 5 and 6 are offered on the desktop only.
@@ -72,7 +76,9 @@ struct StagingBindings : MenuBindings {
         win = w;
         persist = &o.persist;
         session = s;
-        sound_avail = probe_sound_cards(o.rom_dir, o.soundfont);
+        probe_sound = [rom_dir = o.rom_dir, soundfont = o.soundfont] {
+            return probe_sound_cards(rom_dir, soundfont);
+        };
         const SettingsSeed seed =
             settings_seed_of(o, o.enhance, window_fullscreen(w));
         enhanced = seed.enhanced;
@@ -104,7 +110,13 @@ struct StagingBindings : MenuBindings {
     std::vector<std::string> allowed_values(const MenuItem& it) override {
         // Sound card: only the cards that will sound.  "custom" is never
         // offered; it is how a hand-made pair reads.
-        if (it.key == "sound_card") return available_sound_cards(sound_avail);
+        if (it.key == "sound_card") {
+            if (probe_sound) {
+                sound_avail = probe_sound();
+                probe_sound = nullptr;
+            }
+            return available_sound_cards(sound_avail);
+        }
         // Likewise "custom" is how a hand-made mapping reads, not a pick.
         if (it.key == "button_layout") {
             std::vector<std::string> ids;
@@ -112,31 +124,45 @@ struct StagingBindings : MenuBindings {
             return ids;
         }
         if (it.key == "render_scale") return render_scales(it);
-        if (it.key != "aspect") return it.values;
-        const auto e = mem.find("enhanced");
-        const auto p = mem.find("hd_profile");
-        const bool on = hd_active(
-            e == mem.end() ? cur.enhanced : e->second == "true",
-            p == mem.end() ? cur.hd_profile : p->second);
-        // ...or when the user holds it, so it never becomes unreachable.
-        const auto a = mem.find("aspect");
-        if (on || aspect_at_entry == "widescreen" ||
-            (a != mem.end() && a->second == "widescreen"))
-            return it.values;
+        // Aspect offers the shapes; Widescreen is its own row.  Held, it
+        // shows on the Aspect row, and Menu::adjust splices it back in.
+        if (it.key == "aspect") return all_but(it.values, "widescreen");
+        // Widescreen needs HD on, read from the staged values so switching
+        // Style to Enhanced in the same visit offers it; held, it can always
+        // be turned off.
+        if (it.key == "widescreen")
+            return hd_staged() || widescreen_held()
+                       ? all_but(it.values, "enhanced_only")
+                       : std::vector<std::string>{};
+        return it.values;
+    }
+
+    // A row's values without one shown only as a state, never picked.
+    static std::vector<std::string> all_but(const std::vector<std::string>& values,
+                                            const std::string& skip) {
         std::vector<std::string> out;
-        for (const auto& v : it.values)
-            if (v != "widescreen") out.push_back(v);
+        for (const auto& v : values)
+            if (v != skip) out.push_back(v);
         return out;
     }
+
+    // A key's staged value, or `applied` when this visit has not staged it.
+    std::string staged(const char* key, const std::string& applied) const {
+        const auto it = mem.find(key);
+        return it == mem.end() ? applied : it->second;
+    }
+    bool hd_staged() const {
+        return hd_active(staged("enhanced", cur.enhanced ? "true" : "false") == "true",
+                         staged("hd_profile", cur.hd_profile));
+    }
+    bool widescreen_held() const { return staged("aspect", "") == "widescreen"; }
 
     // Render scale past 4: on the desktop, with a scaler that has the factor
     // (enhance::max_hd_scale), read from the staged Upscaler.  Menu::adjust
     // splices a held value back in.
     std::vector<std::string> render_scales(const MenuItem& it) const {
-        const auto p = mem.find("hd_profile");
         const int top = handheld ? 4
-                                 : enhance::max_hd_scale(
-                                       p == mem.end() ? cur.hd_profile : p->second);
+                                 : enhance::max_hd_scale(staged("hd_profile", cur.hd_profile));
         std::vector<std::string> out;
         for (const auto& v : it.values)
             if (std::atoi(v.c_str()) <= top) out.push_back(v);
@@ -146,13 +172,9 @@ struct StagingBindings : MenuBindings {
     // The Upscaler's "Runs" row: what the staged profile and scale will
     // actually execute, a view of three keys and never stored.
     std::string hd_runs_text() const {
-        const auto at = [&](const char* k, const std::string& dflt) {
-            const auto i = mem.find(k);
-            return i == mem.end() ? dflt : i->second;
-        };
-        const std::string profile = at("hd_profile", cur.hd_profile);
-        const bool on = at("enhanced", cur.enhanced ? "true" : "false") == "true";
-        const int rs = std::atoi(at("render_scale", std::to_string(cur.render_scale)).c_str());
+        const std::string profile = staged("hd_profile", cur.hd_profile);
+        const bool on = staged("enhanced", cur.enhanced ? "true" : "false") == "true";
+        const int rs = std::atoi(staged("render_scale", std::to_string(cur.render_scale)).c_str());
         return enhance::describe_hd_scaler(profile, hd_scale_for(on, profile, rs));
     }
 
@@ -164,6 +186,9 @@ struct StagingBindings : MenuBindings {
             return sound_card_for(get("music_device"), get("sfx_backend"));
         if (k == "button_layout") return button_layout_for(pad_bindings());
         if (k == "hd_runs") return hd_runs_text();
+        // Widescreen is a VIEW of aspect, never stored itself.
+        if (k == "widescreen")
+            return widescreen_held() ? "on" : hd_staged() ? "off" : "enhanced_only";
         const auto it = mem.find(k);
         return it == mem.end() ? std::string{} : it->second;
     }
@@ -172,6 +197,13 @@ struct StagingBindings : MenuBindings {
     }
     void set(const std::string& k, const std::string& v) final {
         if (set_special(k, v)) return;
+        if (k == "widescreen") {
+            // Through set("aspect"), so it stages and persists as aspect.
+            if (v == "on" && !widescreen_held()) set("aspect", "widescreen");
+            if (v == "off" && widescreen_held()) set("aspect", aspect_shape);
+            return;
+        }
+        if (k == "aspect" && v != "widescreen") aspect_shape = v;
         if (k == "sound_card") {
             // Fan the card out to its pair through set(), so each key stages,
             // classifies and persists as usual.  "custom" and unknown names do

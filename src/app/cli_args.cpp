@@ -247,6 +247,21 @@ std::vector<Flag> flag_table(CliArgs& a, PlaySettings& ps,
          "                          a window that is not a whole multiple of\n"
          "                          the picture keeps every pixel one size.\n",
          setting(ps.output_filter, ps.cli.output_filter)},
+        {"--dedither", nullptr, kEnhanced,
+         "      --dedither <m>      off|strict|loose (default: strict).  Enhanced\n"
+         "                          turns the art's dither into tones before\n"
+         "                          upscaling; loose also takes its edges.\n",
+         setting(ps.dedither, ps.cli.dedither)},
+        {"--colour", nullptr, kEnhanced,
+         "      --colour <look>     vivid|original (default: vivid).  Vivid:\n"
+         "                          Enhanced draws the art with more saturation\n"
+         "                          and contrast.\n",
+         setting(ps.colour, ps.cli.colour)},
+        {"--margin-enemies", nullptr, kEnhanced,
+         "      --margin-enemies <m> still|walk|live (default: walk).  In\n"
+         "                          Enhanced widescreen the margins' monsters\n"
+         "                          walk; live hands them to play on entry.\n",
+         setting(ps.margin_enemies, ps.cli.margin_enemies)},
         {"--autofire", nullptr, kDisplay,
          "      --autofire [speed]  Hold the attack key to keep swinging (no\n"
          "                          mashing): slow|medium|fast (bare = fast;\n"
@@ -332,9 +347,9 @@ std::vector<Flag> flag_table(CliArgs& a, PlaySettings& ps,
          "                          rainbow|gold|pulse (default: caveman).\n",
          setting(ps.banner_fx, ps.cli.banner_fx)},
         {"--window", nullptr, kEnhanced,
-         "      --window <WxH>      Force window pixel size, e.g. 1680x720 (~21:9)\n"
-         "                          to simulate an ultrawide widescreen viewport\n"
-         "                          on a narrower display.\n",
+         "      --window <WxH>      The window in output pixels (a high-DPI\n"
+         "                          screen's too), e.g. 1680x720 (~21:9); a\n"
+         "                          handheld profile's auto takes it as the panel.\n",
          special(true, [&](const char*, const char* v) { return parse_window(v, a.play_window_w, a.play_window_h) ? 1 : -1; })},
         {"--start-screen", nullptr, kEnhanced,
          "      --start-screen <n>  DEBUG: enter a surface level at screen n (e.g.\n"

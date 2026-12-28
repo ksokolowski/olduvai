@@ -173,6 +173,8 @@ void apply_cave_sign_teleport(SystemsState& state,
                 state.teleport_out_ticks = 12;  // 3 POSE + 3 cloud stages x 3
                 state.teleport_fx_x = p.x;
                 state.teleport_fx_y = p.y;
+                // The sign's tick runs no walk, as Classic's teleport tick.
+                state.transition_skip = true;
             }
         } else {
             apply_sign_teleport(state, result.cave_sign_screen,

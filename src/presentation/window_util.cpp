@@ -8,6 +8,7 @@
 #include "presentation/render/output_filter.hpp"   // sharp_prescale
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstdlib>
@@ -245,13 +246,11 @@ int widescreen_default_w(const std::string& aspect, int base_w, int win_h,
 
 namespace {
 
-// --window WxH (e.g. 1680x720 to test ultrawide), else the integer-scaled
-// default.  --aspect widescreen without --window: a window of the desktop's
+// The integer-scaled default.  --aspect widescreen: a window of the desktop's
 // aspect, never wider than the desktop nor narrower than the default.  Only
 // that case is clamped: clamping the integer-scaled default shrank the 1280
 // default to 1024 on the headless driver.
 int initial_window_width(const WindowSpec& spec, int default_w, int win_h) {
-    if (spec.win_w > 0) return spec.win_w;
     if (spec.aspect != "widescreen") return default_w;
     SDL_Rect usable{0, 0, 0, 0};
     double ratio = 0.0;
@@ -296,13 +295,29 @@ void log_renderer_info(SDL_Renderer* ren) {
                  native ? "yes" : "NO (SDL converts every upload)");
 }
 
+// --window WxH is output pixels, a high-DPI screen's too: the window is that
+// over its pixels per point.  The ratio is read from the window at its default
+// size, then the size set once: a window first asked for at W x H points can
+// be clipped by the desktop, and a clipped one gives the wrong ratio.
+void hold_output_size(const ScaledWindow& sw, int w, int h) {
+    int win_w = 0, win_h = 0, out_w = 0, out_h = 0;
+    SDL_GetWindowSize(sw.win, &win_w, &win_h);
+    SDL_GetRendererOutputSize(sw.ren, &out_w, &out_h);
+    const double per_point =
+        win_w > 0 && out_w > 0 ? static_cast<double>(out_w) / win_w : 1.0;
+    SDL_SetWindowSize(sw.win, static_cast<int>(std::lround(w / per_point)),
+                      static_cast<int>(std::lround(h / per_point)));
+    SDL_SetWindowPosition(sw.win, SDL_WINDOWPOS_CENTERED,
+                          SDL_WINDOWPOS_CENTERED);
+}
+
 }  // namespace
 
 // Resizable: the margin recomputes on resize.
 ScaledWindow create_scaled_window(const WindowSpec& spec) {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     const int k = desktop_integer_scale(spec.logical_w, spec.logical_h);
-    const int win_px_h = spec.win_h > 0 ? spec.win_h : spec.logical_h * k;
+    const int win_px_h = spec.logical_h * k;
     const int win_px_w =
         initial_window_width(spec, spec.logical_w * k, win_px_h);
     ScaledWindow sw;
@@ -322,6 +337,8 @@ ScaledWindow create_scaled_window(const WindowSpec& spec) {
     sw.ren = create_renderer(sw.win, spec);
     if (sw.ren == nullptr) return sw;
     if (std::getenv("OLDUVAI_FRAME_STATS") != nullptr) log_renderer_info(sw.ren);
+    if (spec.win_w > 0 && spec.win_h > 0)
+        hold_output_size(sw, spec.win_w, spec.win_h);
     set_aspect_logical(sw.ren, spec.logical_w / 320, spec.aspect);
     return sw;
 }
@@ -437,7 +454,12 @@ void cursor_autohide_frame() {
     int x = 0, y = 0;
     SDL_GetMouseState(&x, &y);
     const Uint32 now = SDL_GetTicks();
-    if (x != last_x || y != last_y) {
+    if (last_x < 0) {   // where it is at the start is not a move: hidden from the first picture
+        last_x = x;
+        last_y = y;
+        SDL_ShowCursor(SDL_DISABLE);
+        hidden = true;
+    } else if (x != last_x || y != last_y) {
         last_x = x;
         last_y = y;
         last_motion_ms = now;

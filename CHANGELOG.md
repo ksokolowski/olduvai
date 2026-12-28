@@ -6,6 +6,104 @@ candidates for 1.0.0.
 
 ## Unreleased
 
+## 0.9.13 — 2026-12-28
+
+- **Added: margin enemies walk** (*Options → Video → Margin enemies*,
+  `--margin-enemies`).  In Enhanced widescreen the margins show the
+  neighbouring screens, whose monsters used to stand at their posts.  Now
+  the ones already woken on an earlier visit walk their platforms there; a
+  screen not yet visited shows none walking, since nothing spawns before you
+  reach it.  **Walk**, the default, only shows them.  **Live** also hands
+  them to play when you walk into their screen: a monster carries on from
+  where it was walking, unless it is near the edge you arrive at or not at
+  your height, where it waits hidden as in the original.  **Still** keeps
+  them standing.  Classic is unchanged, and a replay plays as recorded
+  unless `--margin-enemies` is given.
+- **Added: Vivid colour** (*Options → Video → Colour*, `--colour`).
+  Enhanced draws the art with more saturation and a little more contrast,
+  by default; Original keeps the game's palette.  Classic is unchanged.
+  On the slowest handheld it costs about a tenth of a millisecond a frame.
+- **Added: De-dither** (*Options → Video → De-dither*, `--dedither`).  Much
+  of the art is shaded with checkerboard dither, which the upscalers turned
+  into a wormy pattern, most of all on level 3's rock walls.  Enhanced now
+  turns that dither into the tone between its two colours before upscaling.
+  Strict, the default, takes only checkerboards and alternating lines; Loose
+  also takes their edges; Off draws the art as it was.  Classic is unchanged.
+- **Changed: Widescreen has its own row** under *Options → Video*.  Aspect
+  now offers the picture shapes (Keep, 4:3, Stretch), and Widescreen, which
+  is a different layout that needs Enhanced, is switched on and off on its
+  own row; in Classic it says so instead of falling back without a word.
+  Turning it off returns to the shape you had.  `play.json` and `--aspect`
+  are unchanged.
+- **Changed: an Xbox pad's buttons are named as printed** in the Controls
+  menu and on the Shortcuts screen: LB, RB, LT, RT, Back and Start, where
+  every pad used to read L1, R1, Select and Start.  A pad the system cannot
+  name keeps the neutral names.
+- **Changed: `--window WxH` is the window's size in pixels on a high-DPI
+  screen too.**  On a Retina Mac `--window 640x480` opened a window with
+  four times the pixels; it now has 640x480, so a handheld's panel can be
+  tried at its real size, and a handheld profile's automatic scale and
+  aspect take that size as the panel.
+- **Changed: a game over exits 0** in one-pass runs (`--replay`,
+  `--record-inputs`, `--play-frames`), as a boss-level game over already
+  did.  Exit 1 now means only that the game stopped on an error.
+- **Fixed: smooth motion on handhelds, and on every vsync display.**
+  Handhelds with KMSDRM displays (the A12, A13, R36S) drew two pictures a
+  tick: the check that keeps vsync on there never matched SDL's name for the
+  driver.  They now draw one each refresh, about 58 a second instead of 37
+  on the A13, with the CPU busier (28% against 19%).  Where the game's own
+  step takes time the fill also ran the game slow, 15 ticks a second instead
+  of 18 on a handheld; each tick now ends a tick after the last.  And every
+  picture is now placed by when it is shown, on one timeline across ticks:
+  a move shows sooner, and on the A13 98% of steps between pictures are even
+  instead of 87% (99% instead of 98% on a 144 Hz desktop).
+- **Fixed: a recorded run plays the same game in Enhanced as in Classic.**
+  `--replay` (and the timedemo built on it) fed its inputs by loop, and
+  Enhanced's level-start arrival, teleport clouds and cave emerge add
+  loops in which game time stops, so a run recorded in one mode went
+  astray in the other: the level 1 timedemo died early in Enhanced.
+  Inputs now count the ticks that ran, in recording and in playback.
+- **Fixed: Enhanced's cave-sign teleport no longer takes an extra step.**
+  On the tick the player touches the sign, Classic teleports at once and
+  the walk does not run; Enhanced, which plays its departure clouds first,
+  let the player walk one more step there, which shifted the walk cycle
+  from then on.
+- **Fixed: level 7's sleeping dinos sleep in the margins too.**  In
+  Enhanced widescreen a neighbouring screen's sleeping dino was drawn
+  standing awake (margin enemies Still), or not at all (Walk and Live), so it
+  changed or appeared as you walked over.  It now lies asleep at its post, as
+  on its own screen; Walk and Live show it once you have been on its screen.
+- **Fixed: the level 2 boss's small dinos come and go at the edge of a
+  wide screen.**  On a screen wider than 16:9 the widescreen arena's margins
+  showed them appear and vanish halfway across the margin, where the game
+  starts and drops them.  They are now drawn walking in from beyond the
+  screen's edge and flying out past it.  The fight itself is unchanged.
+- **Fixed: the F5 bug-report form keeps the widescreen margins.**  While
+  the form was open the picture fell back to the 320-wide view with black
+  side bars; it now draws over the full widescreen picture, as the pause
+  menu does, on platform levels and in boss fights.  The saved report was
+  not affected.
+- **Fixed: on macOS the first level no longer waits for the MIDI system.**
+  Starting a level asked macOS for its MIDI ports, which can take most of a
+  second when the system's MIDI service is not yet running.  The game now
+  asks only when you change *Options → Audio → Sound card*.
+- **Fixed: the mouse pointer is hidden from the game's first picture.**  It
+  showed over the window for about two seconds after launch, because where
+  it rested at the start counted as a move.  It still shows when you move
+  the mouse and hides again 1.5 s after.
+- **Fixed: when the game has to stop, it says why.**  Damaged game files
+  used to end the game without a word on screen, from a handheld's Ports
+  menu as if nothing had started; now it names the game folder and what is
+  wrong in a message box, or on a page where the system has no box.  Any
+  other error says what failed instead of blaming the game files.
+- **Fixed: a setting the game does not know no longer stops it.**  A value
+  in `play.json` that this build does not take, in any of ten settings
+  (`aspect`, `banner_fx`, `colour`, `dedither`, `display_mode`, `hd_font`,
+  `hd_profile`, `margin_enemies`, `output_filter`, `transitions`), ended
+  the game at start-up, so a file written by a newer version, or one typo,
+  kept it from running.  It now says so in the log and uses the default.  A
+  wrong value given on the command line is still an error.
+
 ## 0.9.12 — 2026-11-25
 
 - **Changed: the xBRZ upscaler is now xBRF, Olduvai's own code**

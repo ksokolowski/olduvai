@@ -7,10 +7,18 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace olduvai::prepare {
+
+// Files that are there but do not hold what the game needs (an archive entry
+// gone, an executable that reads empty).
+class GameFilesError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 // The file's bytes, or empty if it cannot be opened (missing and empty look
 // the same; test existence separately).  In prepare/, the lowest layer every

@@ -17,6 +17,7 @@
 
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace olduvai::presentation;
@@ -142,6 +143,21 @@ TEST_CASE("menu_model: the button rows are labelled for the pad family") {
     // Other rows keep their labels.
     for (const auto& it : m.screens.at("controls").items)
         if (it.key == "button_layout") CHECK(it.value_labels.at(0) == "Xbox");
+}
+
+TEST_CASE("menu_model: the Shortcuts screen names the family's buttons") {
+    using olduvai::presentation::label_pad_rows;
+    using olduvai::presentation::PadFamily;
+    for (const auto& [f, hold, save] :
+         {std::tuple{PadFamily::kXbox, "Hold Back, then press:", "RB      Quicksave"},
+          std::tuple{PadFamily::kNintendo, "Hold Select, then press:", "R1      Quicksave"}}) {
+        auto m = olduvai::presentation::built_in_menu_model();
+        label_pad_rows(m, f);
+        const auto& items = m.screens.at("controls_shortcuts").items;
+        CHECK(items.at(0).label == hold);
+        CHECK(items.at(1).label == save);
+        for (const auto& it : items) CHECK(it.label.find('{') == std::string::npos);
+    }
 }
 
 TEST_CASE("menu_model: a pad_* row that holds no buttons keeps its labels") {

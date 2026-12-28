@@ -1,0 +1,6 @@
+{"time_ms":110,"key":"right","action":"press"}
+{"time_ms":7800,"key":"right","action":"release"}
+{"time_ms":7850,"key":"left","action":"press"}
+{"time_ms":11500,"key":"left","action":"release"}
+{"time_ms":13000,"key":"right","action":"press"}
+{"time_ms":20000,"key":"right","action":"release"}

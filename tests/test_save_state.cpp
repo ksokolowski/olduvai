@@ -183,3 +183,78 @@ TEST_CASE("EntitySnapshot canary: size tripwire + every-field round-trip") {
     const EntitySnapshot b = snapshot_entity(fresh);
     CHECK(std::memcmp(&a, &b, sizeof(EntitySnapshot)) == 0);
 }
+
+TEST_CASE("save v5: Live walkers and the visited screens round-trip") {
+    SaveState s;
+    CHECK(s.hdr.version == 5);
+    s.visited = {0, 1, 1003};
+    s.margin_left_screen = 2;
+    s.margin_right_screen = 4;
+    s.margin_right = {WalkerSnapshot{EntitySnapshot{}, 3}};
+    s.margin_right[0].e.x = 140;
+    s.margin_right[0].e.direction = 1;
+    const auto bytes = serialize(s);
+    const auto back = deserialize(bytes);
+    REQUIRE(back.has_value());
+    CHECK(back->margin_left_screen == 2);
+    CHECK(back->margin_right_screen == 4);
+    CHECK(back->margin_left.empty());
+    REQUIRE(back->margin_right.size() == 1);
+    CHECK(back->margin_right[0].store_index == 3);
+    CHECK(back->margin_right[0].e.x == 140);
+    CHECK(back->margin_right[0].e.direction == 1);
+    CHECK(back->visited == std::vector<std::int32_t>{0, 1, 1003});
+    CHECK(serialize(*back) == bytes);
+}
+
+TEST_CASE("save v4 still loads, with its walkers and no visited screens") {
+    SaveState s;
+    s.hdr.version = 4;
+    s.margin_right_screen = 4;
+    s.margin_right = {WalkerSnapshot{EntitySnapshot{}, 3}};
+    s.visited = {0, 1};   // not written: a v4 file ends at the walkers
+    const auto back = deserialize(serialize(s));
+    REQUIRE(back.has_value());
+    CHECK(back->margin_right_screen == 4);
+    CHECK(back->margin_right.size() == 1);
+    CHECK(back->visited.empty());
+}
+
+TEST_CASE("save v3 still loads, with no walkers") {
+    SaveState s;
+    s.hdr.version = 3;
+    s.bound_key = 5;
+    // A v3 file ends at bound_key: no margin block follows.
+    const auto back = deserialize(serialize(s));
+    REQUIRE(back.has_value());
+    CHECK(back->bound_key == 5);
+    CHECK(back->margin_left_screen == -1);
+    CHECK(back->margin_right.empty());
+}
+
+TEST_CASE("walkers: a fresh bind's stand-ins take the saved places by store index") {
+    olduvai::systems::MarginSide saved;
+    saved.screen = 4;
+    olduvai::core::Entity a;
+    a.x = 140;
+    a.direction = 1;
+    saved.walkers.push_back({a, 3});
+    const auto snaps = snapshot_walkers(saved);
+    REQUIRE(snaps.size() == 1);
+    CHECK(snaps[0].store_index == 3);
+
+    olduvai::systems::MarginSide fresh;   // what the bind rebuilt
+    fresh.screen = 4;
+    olduvai::core::Entity b;
+    b.x = 150;                            // its spawn post
+    fresh.walkers.push_back({b, 3});
+    olduvai::core::Entity c;
+    c.x = 60;
+    fresh.walkers.push_back({c, 7});      // not in the save: left as built
+    overlay_walkers(snaps, 4, fresh);
+    CHECK(fresh.walkers[0].e.x == 140);
+    CHECK(fresh.walkers[0].e.direction == 1);
+    CHECK(fresh.walkers[1].e.x == 60);
+    overlay_walkers(snaps, 5, fresh);     // another screen's save: ignored
+    CHECK(fresh.walkers[0].e.x == 140);
+}

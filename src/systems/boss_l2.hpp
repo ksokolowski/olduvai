@@ -42,6 +42,15 @@ struct L2BossState {
 };
 
 constexpr std::array<int, 4> kL2ProjAnim = {0, 1, 0, 2};
+// A small dino starts past the classic edge and is dropped further out:
+// FUN_23cf_06ec +0x074e / +0x0768 (spawn x), +0x07da / +0x07e9 (bounds).
+constexpr int kL2ProjSpawnRight = 360, kL2ProjSpawnLeft = -40;
+constexpr int kL2ProjGoneRight = 400, kL2ProjGoneLeft = -100;
+// The player's left stop in the arena, and how far left of the player a
+// left-facing club reaches: together, the leftmost dino x the player can hit
+// or be hit by.
+constexpr int kL2PlayerMinX = 6;
+constexpr int kL2ClubReachLeft = 36;
 constexpr int kL2ProjY = 164;
 constexpr int kL2ProjSprRight = 40, kL2ProjSprLeft = 44;
 constexpr int kL2ProjSprDyingLeft = 41, kL2ProjSprDyingRight = 45;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Krzysztof Sokołowski
-// Resolve one gameplay frame's inputs.  A replay session reads the recorded
-// frame+1 (the reference injects keys for frame+1 after tracing frame N) and
-// ends the run past last_frame+18; a live session reads the keyboard + gamepad,
+// Resolve one gameplay tick's inputs.  A replay session reads the recorded
+// tick+1, counting the ticks that ran (RunCapture::input_tick; the reference
+// injects keys for frame+1 after tracing frame N) and ends the run past
+// last_frame+18; a live session reads the keyboard + gamepad,
 // with autofire pulsing the attack from the pre-frame club/latch state.
 #pragma once
 
@@ -15,7 +16,7 @@
 
 namespace olduvai::presentation {
 
-systems::FrameInputs gather_frame_inputs(InputReplay& replay, int frame,
+systems::FrameInputs gather_frame_inputs(InputReplay& replay, int tick,
                                          const std::string& autofire_mode,
                                          Autofire& autofire,
                                          const systems::PlayerState& player,

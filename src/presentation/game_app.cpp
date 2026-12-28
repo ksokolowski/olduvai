@@ -25,6 +25,7 @@
 #include "presentation/level/level_state.hpp"
 #include "presentation/sequence/l3_end_level.hpp"
 #include "presentation/level/level_fx.hpp"
+#include "presentation/level/margin_mode.hpp"   // effective_margin_mode
 #include "presentation/level/platform_level.hpp"
 #include "presentation/level/level_view.hpp"
 #include "presentation/level/tick_render.hpp"
@@ -117,11 +118,29 @@ void prepare_level_state(Loaded& g, const GameOptions& opts, int internal,
 // adds a lavarock row at y=-54; PC1 levels mirror at compose time) — keyed on
 // use_hd_text, not HD: without the vector HUD the baked labels in rows 0-8
 // still draw, and the extension would cover them.
+// A Live run's inputs replay the same game only with Live asked for again.
+// Once per run, at the first bind in Live (a switch mid-run included).
+void note_live_recording(const GameOptions& opts) {
+    static bool said = false;
+    if (said || opts.record_inputs.empty() ||
+        effective_margin_mode(opts) != systems::MarginMode::kLive)
+        return;
+    said = true;
+    std::fprintf(stderr, "margin enemies: live — replay with --enhanced "
+                         "--aspect widescreen --margin-enemies live\n");
+}
+
 bool load_level_data(Loaded& g, const GameOptions& opts, int internal,
                      const CarriedState& carry,
                      const std::optional<SaveState>& restore, bool god_active,
                      bool use_hd_text) {
     g.render.extend_top_backdrop = use_hd_text;
+    // The live options: a menu change reaches the next screen's bind, and
+    // the recording notice with it.
+    g.margin_mode_of = [&opts] {
+        note_live_recording(opts);
+        return effective_margin_mode(opts);
+    };
     if (!load_level(opts.game_dir, g, internal, opts.start_screen)) {
         std::fprintf(stderr, "game: could not load level data from %s\n",
                      opts.game_dir.string().c_str());
@@ -243,7 +262,6 @@ LevelOutcome run_platform_level(GameOptions& opts, int display_level,
     capture.open(opts.replay, opts.trace, opts.record_inputs);
     InputReplay& replay = capture.replay;
     TraceWriter& trace = capture.trace;
-    InputRecorder& input_rec = capture.input_rec;
 
     // The display (level/level_view.hpp): its surface now, the view once the
     // level is bound; a display reinit rebuilds both in place.
@@ -444,12 +462,10 @@ LevelOutcome run_platform_level(GameOptions& opts, int display_level,
 
         if (!cheats.open()) systems::wrap_frame_counter(g.state, god_active);
 
-        // This frame's inputs: replay, or live keyboard + gamepad + autofire.
+        // This tick's inputs: replay, or live keyboard + gamepad + autofire.
         const systems::FrameInputs in = gather_frame_inputs(
-            replay, frame, opts.autofire, autofire, g.state.player, running);
-        // Record the resolved inputs at frame+1: the reader resolves
-        // replay.at(frame+1).
-        if (input_rec.active()) input_rec.record(frame + 1, in);
+            replay, capture.input_tick, opts.autofire, autofire,
+            g.state.player, running);
 
         // Previous-tick snapshot for the smooth-motion lerp, before the sim
         // tick.
@@ -460,6 +476,7 @@ LevelOutcome run_platform_level(GameOptions& opts, int display_level,
             bird_margin(view.wsp(), replay.active() || trace.active()));
         // The cheat picker freezes the world (systems::run_tick).
         systems::run_tick(g.state, in, /*paused=*/cheats.open());
+        capture.tick_done(!g.state.time_stopped, in);
         // Margin monsters: cycle walk sprites in place once per tick.  No
         // movement, RNG or collision; L3A alternates follow the global phase
         // counter.

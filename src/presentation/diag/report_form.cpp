@@ -138,16 +138,17 @@ bool ReportFormService::service_freeze(const FreezeDeps& d) {
                                        bind_.get("report.description")});
         return true;   // owned the frame; no delay on the save path
     }
+    FrameBuffer shown = d.widen ? d.widen(pf) : pf;
     if (edit_open_) {
-        draw_edit_overlay(pf, d.charset, edit_);
+        draw_edit_overlay(shown, d.charset, edit_);
     } else if (confirm_.is_open()) {
-        draw_confirm(pf, confirm_, d.charset, /*dim=*/true,
+        draw_confirm(shown, confirm_, d.charset, /*dim=*/true,
                      /*draw_text=*/true);
     } else {
-        draw_menu(pf, menu_, d.charset, /*dim=*/true, /*draw_text=*/true,
+        draw_menu(shown, menu_, d.charset, /*dim=*/true, /*draw_text=*/true,
                   d.cursor, d.cursor_palette);
     }
-    d.show(pf);
+    d.show(shown);
     pace_delay(d.frame_ms);
     return true;
 }

@@ -394,6 +394,7 @@ void respawn(SystemsState& state) {
     if (screen_changed) {
         state.current_screen = p.restart_screen;
         state.screen_change = true;
+        state.respawn_screen_change = true;
     } else if (cave_state_changed) {
         // Same screen but the mode flipped — collision must rebuild.
         state.screen_change = true;

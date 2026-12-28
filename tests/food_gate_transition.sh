@@ -43,7 +43,8 @@ WORK="$(mktemp -d /tmp/olduvai_foodgate.XXXXXX)"
 mkdir "${WORK}/cfg"
 
 # Hold right from screen 17 (reaches 18 at frame 75); hold left from 18
-# (reaches 17 at frame 56).
+# (reaches 17 at frame 56).  Enhanced gets 15 frames more: its level-start
+# arrival stops game time for 15 ticks, and the replay waits them out.
 printf '%s\n' '{"time_ms":2200,"key":"right","action":"press"}' \
     '{"time_ms":12000,"key":"right","action":"release"}' > "${WORK}/right.jsonl"
 printf '%s\n' '{"time_ms":2200,"key":"left","action":"press"}' \
@@ -62,8 +63,8 @@ CLASSIC="--profile dos --render-scale 1"
 ENH="--enhanced --hd-profile mmpx --render-scale 2 --aspect widescreen"
 run c_hungry 0 "${CLASSIC}" 17 right.jsonl 80
 run c_fed 45 "${CLASSIC}" 17 right.jsonl 80
-run e_enter 0 "${ENH}" 17 right.jsonl 80
-run e_leave 0 "${ENH}" 18 left.jsonl 60
+run e_enter 0 "${ENH}" 17 right.jsonl 95
+run e_leave 0 "${ENH}" 18 left.jsonl 75
 
 XDG_CONFIG_HOME="${WORK}/cfg" OLDUVAI_FORCE_FOOD=0 \
     OLDUVAI_PAUSE_SHOT="${WORK}/pause.png" "${BINARY}" --play --level 1 \

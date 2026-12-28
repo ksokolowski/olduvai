@@ -248,7 +248,7 @@ Rise rise_caveman(EndingCanvas& canvas, ScaledWindow& sw, bool smooth,
     // The vsync fill is the shared one.  The discrete path is not: the
     // helper skips the delay after its last sub-frame, this sequence delays
     // after every one (the helper would run the rise ~50% fast).
-    SmoothPacer pacer{vsync, 3, kFrameMs, 0};
+    SmoothPacer pacer{vsync, 3, kFrameMs, -1.0, -1.0};
     Rise end = Rise::kTop;
     int prev_y = kYStart;
     for (int y = kYStart; y >= kYEnd && end == Rise::kTop;

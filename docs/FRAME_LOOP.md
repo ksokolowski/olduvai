@@ -9,7 +9,9 @@ the shell loop (`presentation/game_app.cpp`).
 ## Inside `run_frame`
 
 1. **Inputs** applied to the state (replays read key state for
-   *frame + 1*, the reference's injection convention).
+   *tick + 1*, the reference's injection convention, counting the ticks
+   that ran: a tick in which Enhanced stops game time takes no input, so
+   one recording plays the same game in Classic and Enhanced).
 2. **Score popups**: countdown decrement (the y-move is step 7,
    post-render ordering).
 3. **Entity update**: monster AI and per-type frame work.
@@ -56,7 +58,13 @@ audio device.
   start the arrival): a wrap already due, and the timer tick with it, happens
   on the first tick that runs, so the cycle keeps its length.  Their
   counters tick down with the draw, so the world resumes at zero; a death
-  cancels the emerge so the stop cannot wedge it.
+  cancels the emerge so the stop cannot wedge it.  After `run_frame`, in
+  the same running tick, `tick_margin_walkers` walks the neighbours' margin
+  stand-ins (Enhanced widescreen with Margin enemies Walk or Live; Still
+  elsewhere) on the counters the bound screen's monsters saw: the frame
+  counter from before `run_frame`, the L3A phase from after it
+  (`update_entities` steps the phase before any monster moves).  It touches
+  nothing the loop reads: no RNG, no entity of the bound screen.
 - `end_tick`: the `--god` refill, then `run_post_frame_steps(...)`, **6b
   through 8a below**.  The order inside that function is this contract.
 - **6b** death halo init/tick.

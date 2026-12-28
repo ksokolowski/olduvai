@@ -31,6 +31,13 @@ MenuModel built_in_menu_model();
 inline void label_pad_rows(MenuModel& m, PadFamily f) {
     for (auto& [id, screen] : m.screens) {
         for (MenuItem& it : screen.items) {
+            // A readout names a button as "{back}": the Shortcuts screen.
+            for (const std::string& b : bindable_buttons()) {
+                const std::string tag = "{" + b + "}";
+                for (auto at = it.label.find(tag); at != std::string::npos;
+                     at = it.label.find(tag))
+                    it.label.replace(at, tag.size(), pad_button_label(b, f));
+            }
             if (it.values.empty() ||
                 !std::all_of(it.values.begin(), it.values.end(), is_pad_button))
                 continue;

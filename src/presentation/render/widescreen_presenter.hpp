@@ -178,6 +178,10 @@ public:
                          std::vector<std::uint8_t>& out) const;
     void wrap_wide_for(const FrameBuffer& center, bool is_present,
                        std::vector<std::uint8_t>& out);
+    // A frozen native centre (pause, bug-report form) wrapped with the live
+    // margins, gated on present_path() so it is never wider than the live
+    // frame; `center` itself when there are none.
+    FrameBuffer wide_frame_for(const FrameBuffer& center);
     void wrap_wide_static(const FrameBuffer& center,
                           std::vector<std::uint8_t>& out);
 

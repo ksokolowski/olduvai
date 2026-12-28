@@ -5,9 +5,30 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include "core/constants.hpp"   // kGameW
 #include "presentation/env_num.hpp"
+#include "systems/boss_l2.hpp"   // the dinos' spawns, the player's reach
 
 namespace olduvai::presentation {
+
+float l2_dino_wide_x(float x, float sprite_w, int margin) {
+    constexpr float kRight = core::kGameW;   // the classic edge
+    constexpr float kRightSpawn = systems::kL2ProjSpawnRight;
+    constexpr float kLeftReach = systems::kL2PlayerMinX - systems::kL2ClubReachLeft;
+    constexpr float kLeftSpawn = systems::kL2ProjSpawnLeft;
+    if (margin <= 0) return x;   // Classic and the 16:10 arena
+    const float m = static_cast<float>(margin);
+    if (x > kRight) {
+        const float k = std::max(1.0F, m / (kRightSpawn - kRight));
+        return kRight + (x - kRight) * k;
+    }
+    if (x < kLeftReach) {
+        // At the spawn the sprite's right edge is at the margin's outer edge.
+        const float k = std::max(1.0F, (m + sprite_w + kLeftReach) / (kLeftReach - kLeftSpawn));
+        return kLeftReach + (x - kLeftReach) * k;
+    }
+    return x;
+}
 
 int boss_ws_margin(int out_w, int out_h, const char* force_env) {
     int m;

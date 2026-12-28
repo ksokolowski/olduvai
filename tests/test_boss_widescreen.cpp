@@ -248,6 +248,34 @@ int main() {
         CHECK(fpx(40, 4)[0] == 0);     // nothing left of the field
     }
 
+    // L2 small dinos past the classic edges in the wide arena.
+    {
+        const float w = 32.0F;
+        for (const int m : {0, 10, 18, 40}) {   // narrow: the right side as is
+            CHECK(l2_dino_wide_x(360.0F, w, m) == 360.0F);
+            CHECK(l2_dino_wide_x(330.0F, w, m) == 330.0F);
+        }
+        CHECK(l2_dino_wide_x(-40.0F, w, 0) == -40.0F);   // no margin: as is
+        CHECK(l2_dino_wide_x(-40.0F, 60.0F, 0) == -40.0F);   // even a wide sprite
+        for (const int m : {18, 77, 120}) {
+            // Inside the classic area and where the player reaches: as is.
+            for (const float x : {-30.0F, -20.0F, 0.0F, 150.0F, 320.0F})
+                CHECK(l2_dino_wide_x(x, w, m) == x);
+            // At the spawns, just past the margin's outer edge.
+            CHECK(l2_dino_wide_x(-40.0F, w, m) + w <= -static_cast<float>(m) + 0.01F);
+            if (m > 40) CHECK(l2_dino_wide_x(360.0F, w, m) >= 320.0F + static_cast<float>(m) - 0.01F);
+            // Monotonic, and continuous at the stretch's inner ends.
+            float prev = l2_dino_wide_x(-100.0F, w, m);
+            for (float x = -99.0F; x <= 400.0F; x += 1.0F) {
+                const float v = l2_dino_wide_x(x, w, m);
+                CHECK(v > prev);
+                prev = v;
+            }
+            CHECK(std::fabs(l2_dino_wide_x(-30.001F, w, m) + 30.0F) < 0.1F);
+            CHECK(std::fabs(l2_dino_wide_x(320.001F, w, m) - 320.0F) < 0.1F);
+        }
+    }
+
     if (fails == 0) std::puts("boss_widescreen: OK");
     return fails == 0 ? 0 : 1;
 }

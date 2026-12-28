@@ -151,9 +151,17 @@ TEST_CASE("a face button is named as its family prints it, with its position whe
     // "Triangle - top" overflowed the menu, test_menu_layout).
     CHECK(pad_button_label("a", PadFamily::kPlayStation) == "Cross");
     CHECK(pad_button_label("y", PadFamily::kPlayStation) == "Triangle");
-    // The rest keep one name on every pad.
-    for (PadFamily f : {PadFamily::kXbox, PadFamily::kNintendo,
-                        PadFamily::kPlayStation}) {
+    // An unnamed pad has the Xbox letters.
+    CHECK(pad_button_label("a", PadFamily::kGeneric) == "A - bottom");
+    // The rest: an Xbox pad's own names; every other family L1 / R1 /
+    // Select / Start.
+    CHECK(pad_button_label("leftshoulder", PadFamily::kXbox) == "LB");
+    CHECK(pad_button_label("righttrigger", PadFamily::kXbox) == "RT");
+    CHECK(pad_button_label("leftstick", PadFamily::kXbox) == "LS");
+    CHECK(pad_button_label("back", PadFamily::kXbox) == "Back");
+    CHECK(pad_button_label("start", PadFamily::kXbox) == "Start");
+    for (PadFamily f : {PadFamily::kNintendo, PadFamily::kPlayStation,
+                        PadFamily::kGeneric}) {
         CHECK(pad_button_label("leftshoulder", f) == "L1");
         CHECK(pad_button_label("rightshoulder", f) == "R1");
         CHECK(pad_button_label("back", f) == "Select");
@@ -165,7 +173,9 @@ TEST_CASE("every bindable button has a label that is not its SDL name") {
     using olduvai::presentation::pad_button_label;
     using olduvai::presentation::PadFamily;
     for (const auto& b : olduvai::presentation::bindable_buttons())
-        CHECK(pad_button_label(b, PadFamily::kXbox) != b);
+        for (PadFamily f : {PadFamily::kXbox, PadFamily::kNintendo,
+                            PadFamily::kPlayStation, PadFamily::kGeneric})
+            CHECK(pad_button_label(b, f) != b);
 }
 
 // ── Two slots per action (§3.34 phase 2) ────────────────────────────────────

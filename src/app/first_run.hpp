@@ -35,4 +35,10 @@ std::optional<std::filesystem::path> first_run_dialog(
     std::string* chosen_preset = nullptr,
     const std::string& family = "desktop");
 
+// Why the game stopped, `text` one or more lines: always on stderr; where
+// nobody reads stderr (launched_from_gui), also in a message box, or on a
+// drawn page where no box can be shown (kmsdrm).  OLDUVAI_NOFILES_SHOT saves
+// that page instead of waiting for a button.
+void say_why_it_stopped(const std::string& text);
+
 }  // namespace olduvai::app

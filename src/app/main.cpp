@@ -27,6 +27,10 @@
 #include "prepare/exe_tables.hpp"
 #include "prepare/game_files.hpp"
 #include "formats/cur.hpp"
+#include "formats/dur.hpp"
+#include "formats/lzss.hpp"
+#include "formats/pc1.hpp"
+#include "formats/unsqz.hpp"
 #include "formats/voc.hpp"
 #include "presentation/audio/opl_sfx.hpp"
 #include "presentation/audio/wav_io.hpp"
@@ -295,8 +299,9 @@ bool ensure_launch_game_files(olduvai::app::CliArgs& args,
 }
 
 // The panel "auto" pins follow, when a handheld profile is in play:
-// OLDUVAI_PANEL=WxH (tests, or to try another device's panel), else the
-// display's desktop mode.  Left unknown otherwise.
+// OLDUVAI_PANEL=WxH (tests, or to try another device's panel), else a
+// windowed --window WxH, else the display's desktop mode.  Left unknown
+// otherwise.
 void detect_panel(const olduvai::app::CliArgs& args) {
     namespace pres = olduvai::presentation;
     const auto handheld = [](const std::string& name) {
@@ -312,6 +317,9 @@ void detect_panel(const olduvai::app::CliArgs& args) {
             !olduvai::app::parse_int(wh.substr(0, x), panel.w) ||
             !olduvai::app::parse_int(wh.substr(x + 1), panel.h))
             panel = {};   // unknown: auto plays the 720p default
+    } else if (args.play_window_w > 0 && args.play_window_h > 0 &&
+               !args.play_fullscreen) {
+        panel = {args.play_window_w, args.play_window_h};
     } else {
 #ifdef OLDUVAI_HAVE_SDL
         if (!pres::desktop_display_size(panel.w, panel.h)) panel = {};
@@ -397,6 +405,21 @@ void ask_style_once(const olduvai::app::CliArgs& args,
 }
 #endif
 
+#ifdef OLDUVAI_HAVE_SDL
+// Only a decoder's or the EXE reader's error blames the game files.
+bool game_files_at_fault(const std::exception& e) {
+    namespace f = olduvai::formats;
+    return dynamic_cast<const f::CurError*>(&e) != nullptr ||
+           dynamic_cast<const f::LzssError*>(&e) != nullptr ||
+           dynamic_cast<const f::SqzError*>(&e) != nullptr ||
+           dynamic_cast<const f::DurError*>(&e) != nullptr ||
+           dynamic_cast<const f::Pc1Error*>(&e) != nullptr ||
+           dynamic_cast<const f::VocError*>(&e) != nullptr ||
+           dynamic_cast<const olduvai::prepare::ExeTableError*>(&e) != nullptr ||
+           dynamic_cast<const olduvai::prepare::GameFilesError*>(&e) != nullptr;
+}
+#endif
+
 // --play: the question if unanswered, the options validated, the game.
 int play_command(const olduvai::app::CliArgs& args,
                  olduvai::app::PlaySettings& ps) {
@@ -419,19 +442,20 @@ int play_command(const olduvai::app::CliArgs& args,
     // the only record of which binary actually ran.
     std::fprintf(stderr, "olduvai %s (%s)\n", OLDUVAI_VERSION,
                  olduvai::build_id());
-    // Decoders throw std::runtime_error on corrupt or truncated game files,
-    // and the audio/asset paths do not catch; report the decoder's message
-    // here instead of terminating.
+    // Nothing below run_game catches: say what stopped it, on screen too
+    // when launched by a click or a frontend.
     try {
         return olduvai::presentation::run_game(go);
     } catch (const std::exception& e) {
-        std::fprintf(stderr,
-                     "olduvai: cannot read the game files in %s\n"
-                     "  %s\n"
-                     "The file is present but its contents are not "
-                     "readable — most likely truncated or corrupt.\n"
-                     "Re-copy it from your original media or reinstall.\n",
-                     args.game_dir.string().c_str(), e.what());
+        if (game_files_at_fault(e))
+            olduvai::app::say_why_it_stopped(
+                "Olduvai cannot read the game files in " +
+                args.game_dir.string() + ":\n" + e.what() +
+                "\nA file there is damaged or cut short.  Copy the game "
+                "files again from your original media, or reinstall.");
+        else
+            olduvai::app::say_why_it_stopped(
+                std::string("Olduvai stopped: ") + e.what());
         return 1;
     }
 #else

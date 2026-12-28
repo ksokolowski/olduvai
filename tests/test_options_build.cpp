@@ -9,6 +9,8 @@
 #include "doctest/doctest.h"
 
 #include "app/options_build.hpp"
+#include "app/options_resolve.hpp"
+#include "presentation/level/margin_mode.hpp"
 
 using olduvai::app::BuildOutcome;
 using olduvai::app::build_game_options;
@@ -97,9 +99,9 @@ TEST_CASE("options_build: unknown enhance feature FROM CONFIG warns, not exits")
     CHECK(go.enhanced);
 }
 
-TEST_CASE("options_build: tuning-flag typos are each exit 2") {
+TEST_CASE("options_build: tuning-flag typos on the command line are each exit 2") {
     SUBCASE("display-mode") {
-        CliArgs a; PlaySettings s; s.display_mode = "vulkan"; GameOptions go;
+        CliArgs a; PlaySettings s; s.display_mode = "vulkan"; s.cli.display_mode = true; GameOptions go;
         const BuildOutcome bo = build_game_options(a, s, go);
         CHECK_FALSE(bo.ok);
         CHECK(bo.exit_code == 2);
@@ -107,25 +109,25 @@ TEST_CASE("options_build: tuning-flag typos are each exit 2") {
               "olduvai: --display-mode must be 'gpu' or 'cpu' (got 'vulkan')\n");
     }
     SUBCASE("transitions") {
-        CliArgs a; PlaySettings s; s.transitions = "fancy"; GameOptions go;
+        CliArgs a; PlaySettings s; s.transitions = "fancy"; s.cli.transitions = true; GameOptions go;
         const BuildOutcome bo = build_game_options(a, s, go);
         CHECK_FALSE(bo.ok);
         CHECK(bo.exit_code == 2);
     }
     SUBCASE("aspect") {
-        CliArgs a; PlaySettings s; s.aspect = "cinemascope"; GameOptions go;
+        CliArgs a; PlaySettings s; s.aspect = "cinemascope"; s.cli.aspect = true; GameOptions go;
         const BuildOutcome bo = build_game_options(a, s, go);
         CHECK_FALSE(bo.ok);
         CHECK(bo.exit_code == 2);
     }
     SUBCASE("hd-font") {
-        CliArgs a; PlaySettings s; s.hd_font = "comic"; GameOptions go;
+        CliArgs a; PlaySettings s; s.hd_font = "comic"; s.cli.hd_font = true; GameOptions go;
         const BuildOutcome bo = build_game_options(a, s, go);
         CHECK_FALSE(bo.ok);
         CHECK(bo.exit_code == 2);
     }
     SUBCASE("banner-fx") {
-        CliArgs a; PlaySettings s; s.banner_fx = "disco"; GameOptions go;
+        CliArgs a; PlaySettings s; s.banner_fx = "disco"; s.cli.banner_fx = true; GameOptions go;
         const BuildOutcome bo = build_game_options(a, s, go);
         CHECK_FALSE(bo.ok);
         CHECK(bo.exit_code == 2);
@@ -136,6 +138,7 @@ TEST_CASE("options_build: unknown --hd-profile is exit 2 and lists the set") {
     CliArgs a;
     PlaySettings s;
     s.hd_profile = "hqx";
+    s.cli.hd = true;
     GameOptions go;
     const BuildOutcome bo = build_game_options(a, s, go);
     CHECK_FALSE(bo.ok);
@@ -330,4 +333,82 @@ TEST_CASE("options_build: round 1's Nintendo mapping is upgraded on the way") {
     CHECK(go.pad_back == "a");      // today's nintendo
     CHECK(go.pad_jump == "b");
     CHECK(go.pad_pause == "start");
+}
+
+TEST_CASE("options_build: --margin-enemies takes still, walk or live") {
+    for (const char* v : {"still", "walk", "live"}) {
+        CliArgs a;
+        PlaySettings s;
+        s.margin_enemies = v;
+        GameOptions go;
+        CHECK(build_game_options(a, s, go).ok);
+        CHECK(go.margin_enemies == v);
+    }
+    CliArgs a;
+    PlaySettings s;
+    s.margin_enemies = "run";
+    s.cli.margin_enemies = true;
+    GameOptions go;
+    CHECK_FALSE(build_game_options(a, s, go).ok);
+}
+
+TEST_CASE("effective_margin_mode: the setting only in Enhanced widescreen, Still in a replay unless asked") {
+    using olduvai::systems::MarginMode;
+    using olduvai::presentation::effective_margin_mode;
+    GameOptions o;
+    o.margin_enemies = "live";
+    o.enhanced = false;
+    o.aspect = "widescreen";
+    CHECK(effective_margin_mode(o) == MarginMode::kStill);   // Classic
+    o.enhanced = true;
+    o.aspect = "keep";
+    CHECK(effective_margin_mode(o) == MarginMode::kStill);
+    o.aspect = "4:3";
+    CHECK(effective_margin_mode(o) == MarginMode::kStill);
+    o.aspect = "widescreen";
+    CHECK(effective_margin_mode(o) == MarginMode::kLive);
+    o.margin_enemies = "walk";
+    CHECK(effective_margin_mode(o) == MarginMode::kWalk);
+    o.replay = "keys.jsonl";
+    CHECK(effective_margin_mode(o) == MarginMode::kStill);   // not asked for
+    o.margin_enemies_from_cli = true;
+    CHECK(effective_margin_mode(o) == MarginMode::kWalk);
+    o.replay.clear();
+    o.margin_enemies_from_cli = false;
+    o.trace = "out.jsonl";
+    CHECK(effective_margin_mode(o) == MarginMode::kStill);
+}
+
+// The 1.0 promise for play.json: an unknown key, and a value no build
+// understands, never stop the game.  Every key the merge reads, with
+// nonsense in it, still builds options (a warning is allowed).
+TEST_CASE("options_build: no play.json key or value is fatal") {
+    const std::vector<std::string> keys = olduvai::app::config_keys();
+    REQUIRE(keys.size() > 30);
+    for (const std::string& key : keys) {
+        for (const std::string value : {"not-a-value", "", "-1", "99999"}) {
+            CAPTURE(key);
+            CAPTURE(value);
+            PlaySettings s;
+            olduvai::app::merge_config(s, {{key, value}});
+            GameOptions go;
+            const BuildOutcome bo = build_game_options(CliArgs{}, s, go);
+            CHECK(bo.ok);
+        }
+    }
+    // From play.json the bad value warns and the default stands.
+    PlaySettings bad;
+    olduvai::app::merge_config(bad, {{"display_mode", "vulkan"}});
+    GameOptions dgo;
+    const BuildOutcome dbo = build_game_options(CliArgs{}, bad, dgo);
+    REQUIRE(dbo.ok);
+    REQUIRE(dbo.warnings.size() == 1);
+    CHECK(dbo.warnings[0] ==
+          "olduvai: play.json display_mode must be 'gpu' or 'cpu' (got "
+          "'vulkan'); using 'gpu'\n");
+    CHECK(dgo.display_mode == "gpu");
+    PlaySettings s;
+    olduvai::app::merge_config(s, {{"a_key_from_a_newer_build", "x"}});
+    GameOptions go;
+    CHECK(build_game_options(CliArgs{}, s, go).ok);
 }

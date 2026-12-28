@@ -52,7 +52,7 @@ std::optional<MenuModel> load_menu_model(const std::string& profile_family) {
     const PadFamily fallback = printed != nullptr &&
                                        std::string(printed) == "nintendo"
                                    ? PadFamily::kNintendo
-                                   : PadFamily::kXbox;
+                                   : PadFamily::kGeneric;
     label_pad_rows(m, gamepad::printed_family().value_or(fallback));
     return m;
 }
@@ -79,6 +79,8 @@ SettingsFlow make_pause_flow(MenuModel& model, SettingsSession& session,
         if (ch.key == "hd_profile" && tier == ApplyTier::Live &&
             d->bind->live_hd_profile)
             *d->bind->live_hd_profile = ch.new_value;
+        // Read at the next screen bind (level/margin_mode.hpp).
+        if (ch.key == "margin_enemies") d->opts->margin_enemies = ch.new_value;
         // enhance.* flags are adopted into the live GameOptions (most are read
         // per frame; level-entry latches catch up at the next reinit or level).
     };

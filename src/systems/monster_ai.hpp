@@ -52,6 +52,24 @@ void refresh_entity_sprites_on_screen_bind(
 // a cave wall stays hidden until then.  True when it appeared.
 bool appear_if_player_level(core::Entity& e, int px, int py);
 
+// The height test appear_if_player_level makes: the player within +30/-15 of
+// the monster's y.
+bool at_player_level(int monster_y, int py);
+
+// A margin stand-in's walking sprite and facing, as the walk sets them.
+void stand_in_sprite(core::Entity& e, int l3a_phase_counter);
+
+// One tick of a margin stand-in's walk: the shared walking step with no
+// player tracking and no fireball, on its own screen's ground.
+void walk_stand_in(core::Entity& e, int frame,
+                   const core::CollisionBitmap* collision,
+                   int l3a_phase_counter);
+
+// Level 7's sleeper (TYPE 0x26) that has not woken, and its pose: lying at
+// its post in the sleeping sprite.  The margins draw it so.
+bool is_l7_asleep(const core::Entity& e);
+void lay_l7_asleep(core::Entity& e);
+
 // Individual handlers (exposed for scenario tests).
 void update_monster(core::Entity& e, const EntityTick& t);
 void update_fish(core::Entity& e);

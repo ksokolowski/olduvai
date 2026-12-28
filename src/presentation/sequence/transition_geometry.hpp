@@ -10,6 +10,7 @@
 // Explicit: libc++ includes these transitively, libstdc++ does not.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>   // std::abs(int)
 
 namespace olduvai::presentation {
 
@@ -26,6 +27,15 @@ enum class TransitionKind {
 inline bool is_secret_slide(TransitionKind k) {
     return k == TransitionKind::kSecretEntry ||
            k == TransitionKind::kSecretExit;
+}
+
+// A pan to the next surface screen either side: the only entry where a
+// margin's stand-ins can be the ones the player walks into.
+inline bool side_entry(int old_screen, int new_screen, bool cave, bool secret,
+                       TransitionKind kind) {
+    return kind == TransitionKind::kPan && !cave && !secret &&
+           old_screen < 100 && new_screen < 100 &&
+           std::abs(new_screen - old_screen) == 1;
 }
 
 // Offsets for the OLD buffer (o*) and the NEW one (n*), in caller units.

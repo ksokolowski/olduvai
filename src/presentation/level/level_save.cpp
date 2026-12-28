@@ -6,6 +6,7 @@
 #include "presentation/level/level_save.hpp"
 
 #include <algorithm>
+#include <set>
 #include <vector>
 
 #include "core/rng.hpp"
@@ -29,6 +30,17 @@ SaveState capture_save(const Loaded& g, int display_level) {
         sv.store.push_back(std::move(se));
     }
     sv.bound_key = g.bound_key;
+    sv.visited.assign(g.visited.begin(), g.visited.end());
+    // The stand-ins where they walked: Live's decide the next screen's
+    // monsters (logic state), Walk's resume where they were (the bind would
+    // return them to where the screen stored them).
+    const systems::MarginWalkers& m = g.state.margin;
+    if (m.mode != systems::MarginMode::kStill) {
+        sv.margin_left_screen = m.left.screen;
+        sv.margin_left = snapshot_walkers(m.left);
+        sv.margin_right_screen = m.right.screen;
+        sv.margin_right = snapshot_walkers(m.right);
+    }
     return sv;
 }
 
@@ -65,8 +77,15 @@ void apply_save(const SaveState& sv, Loaded& g) {
         if (it != g.store.end()) overlay_list(se.entities, it->second);
     }
     g.bound_key = -1;   // stop bind_store from clobbering the overlaid store
+    // Before the bind, which rebuilds the margins from them (a save before
+    // v5 has none: only the bound screen counts as visited).
+    g.visited = std::set<int>(sv.visited.begin(), sv.visited.end());
     bind_screen(g, g.state.current_screen);   // render + fresh live entities + mode
     overlay_list(sv.entities, g.state.entities);
+    // The bind rebuilt the stand-ins and their ground; put the saved back.
+    overlay_walkers(sv.margin_left, sv.margin_left_screen, g.state.margin.left);
+    overlay_walkers(sv.margin_right, sv.margin_right_screen,
+                    g.state.margin.right);
 }
 
 }  // namespace olduvai::presentation

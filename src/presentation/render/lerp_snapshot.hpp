@@ -82,6 +82,8 @@ inline void save_prev_positions(systems::SystemsState& s) {
     s.prev_glider_y = s.glider_y;
     s.prev_death_halo_x = s.death_halo_x;
     s.prev_death_halo_y = s.death_halo_y;
+    for (systems::MarginSide* side : {&s.margin.left, &s.margin.right})
+        for (auto& w : side->walkers) w.e.prev_x = w.e.x;
     for (auto& b : s.score_bonuses) {
         b.prev_x = b.x;
         b.prev_y = b.y;
@@ -99,7 +101,15 @@ struct LogicPositions {
     int glider_x = 0, glider_y = 0;
     int death_halo_x = 0, death_halo_y = 0;
     std::array<std::pair<int, int>, 10> bonus{};
+    std::vector<int> margin_x;   // the margin stand-ins, left side first
 };
+
+// Each margin stand-in, left side first: the order margin_x keeps.
+template <class F>
+void for_each_margin_walker(systems::SystemsState& s, F&& f) {
+    for (systems::MarginSide* side : {&s.margin.left, &s.margin.right})
+        for (auto& w : side->walkers) f(w.e);
+}
 
 inline LogicPositions save_logic_positions(const systems::SystemsState& s) {
     LogicPositions p;
@@ -118,6 +128,8 @@ inline LogicPositions save_logic_positions(const systems::SystemsState& s) {
     p.death_halo_y = s.death_halo_y;
     for (std::size_t i = 0; i < s.score_bonuses.size(); ++i)
         p.bonus[i] = {s.score_bonuses[i].x, s.score_bonuses[i].y};
+    for (const systems::MarginSide* side : {&s.margin.left, &s.margin.right})
+        for (const auto& w : side->walkers) p.margin_x.push_back(w.e.x);
     return p;
 }
 
@@ -146,6 +158,11 @@ inline void restore_logic_positions(systems::SystemsState& s,
         s.score_bonuses[i].x = p.bonus[i].first;
         s.score_bonuses[i].y = p.bonus[i].second;
     }
+    std::size_t i = 0;
+    for_each_margin_walker(s, [&](core::Entity& e) {
+        if (i < p.margin_x.size()) e.x = p.margin_x[i];
+        ++i;
+    });
 }
 
 // Set every interpolated field to `alpha` between its prev_* value and `cur`,
@@ -190,6 +207,14 @@ inline void apply_interpolated(systems::SystemsState& s,
               e.prev_throw_y, sv.tx, sv.ty);
         lerp1(e.draw_dy, e.f_draw_dy, e.prev_draw_dy, sv.ddy);
     }
+    // A screen change rebuilds the stand-ins: then the count differs, and
+    // they stand where the bind put them.
+    std::size_t mi = 0;
+    for_each_margin_walker(s, [&](core::Entity& e) {
+        if (mi < cur.margin_x.size())
+            e.x = snap_lerp_i(e.prev_x, cur.margin_x[mi], alpha, force);
+        ++mi;
+    });
     if (s.fireball_flag != 0)
         lerp2(s.fireball_x, s.fireball_y, s.fireball_fx, s.fireball_fy,
               s.prev_fireball_x, s.prev_fireball_y, cur.fireball_x,

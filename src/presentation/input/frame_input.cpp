@@ -9,18 +9,18 @@
 
 namespace olduvai::presentation {
 
-systems::FrameInputs gather_frame_inputs(InputReplay& replay, int frame,
+systems::FrameInputs gather_frame_inputs(InputReplay& replay, int tick,
                                          const std::string& autofire_mode,
                                          Autofire& autofire,
                                          const systems::PlayerState& player,
                                          bool& running) {
     systems::FrameInputs in;
     if (replay.active()) {
-        // The reference reads key state for the NEXT frame (its oracle injects
+        // The reference reads key state for the NEXT tick (its oracle injects
         // keys for frame+1 after tracing frame N) — match it or every input
-        // lands one frame late.
-        in = replay.at(frame + 1);
-        if (frame > replay.last_frame() + 18) running = false;
+        // lands one tick late.
+        in = replay.at(tick + 1);
+        if (tick > replay.last_frame() + 18) running = false;
     } else {
         in.left = key_held(Action::kLeft) || gamepad::left();
         in.right = key_held(Action::kRight) || gamepad::right();

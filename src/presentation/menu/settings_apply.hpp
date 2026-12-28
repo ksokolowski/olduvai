@@ -6,6 +6,7 @@
 #pragma once
 
 #include "presentation/menu/menu.hpp"
+#include "presentation/play_config.hpp"   // play_defaults
 #include "presentation/menu/settings_session.hpp"
 
 #include <map>
@@ -29,6 +30,8 @@ struct DisplaySettings {
     int render_scale = 2;
     std::string music_device = "auto";
     std::string sfx_backend = "auto";
+    std::string dedither = play_defaults().dedither;
+    std::string colour = play_defaults().colour;
 };
 
 // The pipeline keys of the runtime options, verbatim ("" hd_profile stays
@@ -36,11 +39,11 @@ struct DisplaySettings {
 template <class Opts>
 DisplaySettings display_settings_of(const Opts& o) {
     return {o.enhanced, o.hd_profile, o.render_scale, o.music_device,
-            o.sfx_backend};
+            o.sfx_backend, o.dedither, o.colour};
 }
 
 // Write one pipeline key (enhanced, render_scale, hd_profile, music_device,
-// sfx_backend) into `d`.  A malformed render_scale keeps the current value.
+// sfx_backend, dedither, colour) into `d`.  A malformed render_scale keeps the current value.
 // False for any other key.
 bool set_display_key(DisplaySettings& d, const std::string& key,
                      const std::string& value);

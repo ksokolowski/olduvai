@@ -3,7 +3,7 @@
 // Surface-level asset loading, screen binding and static composition.
 //
 // Only the functions run_platform_level/run_game actually call are declared
-// here; the rest (store_key, bind_store, load_level_impl) stay file-local in
+// here; the rest (store_key, bind_store) stay file-local in
 // level_setup.cpp.
 
 #pragma once
@@ -39,6 +39,15 @@ void refresh_secret_tiles(Loaded& g, bool draw_scatter);
 void warm_level_sprites(Loaded& g, int hd_scale, const std::string& profile);
 
 void bind_screen(Loaded& g, int screen);
+
+// The surface screen's collision map, as bind_screen stamps the live one.
+void stamp_screen_collision(const Loaded& g, int screen,
+                            core::CollisionBitmap& out);
+
+// Margin enemies: the bound screen's neighbours' stand-ins and their ground,
+// for the mode g.margin_mode_of reports (Still clears them).  bind_screen's
+// surface path calls it.
+void refresh_margin_walkers(Loaded& g);
 
 // Enhanced: start building a surface neighbour's static background ahead of
 // its screen change (the side the player faces first), or null when both are
@@ -92,6 +101,8 @@ void compose_surface_screen_wide_native(
     const Loaded& g, int screen, int margin,
     const presentation::FrameBuffer* backdrop, std::vector<std::uint8_t>& wide);
 
+// The level's data from the game files into `g`; false for an unknown level.  A
+// corrupt or incomplete file throws, and main reports it as the files' fault.
 bool load_level(const std::filesystem::path& dir, Loaded& g,
                 int internal_level, int start_screen = 0);
 

@@ -18,6 +18,7 @@
 #include "core/collision_bitmap.hpp"
 #include "core/constants.hpp"
 #include "core/types.hpp"
+#include "systems/margin_walkers.hpp"
 
 namespace olduvai::systems {
 
@@ -160,6 +161,11 @@ struct SystemsState {
     bool jump_apex_sfx_pending = false;
     // ── entity + scoring state (collision dispatch / frame loop) ──
     std::vector<core::Entity> entities;
+    // The neighbours' walking stand-ins (Enhanced widescreen; Still elsewhere).
+    MarginWalkers margin;
+    // This screen change is a death respawn (Live hands nothing over).
+    // Transient: read and cleared by the screen change.
+    bool respawn_screen_change = false;
     long score = 0;
     long next_life_score = 10000;    // hiscore counter (DS:0x97ee/0x97f0)
     int food_count = 0;              // DS:0x9880

@@ -41,11 +41,23 @@ TEST_CASE("smooth_config: vsync off from config, or from any env value") {
 // deliberate debug override and still forces the fallback.
 TEST_CASE("smooth_config: config vsync-off does not apply on kmsdrm") {
     CHECK_FALSE(resolve_vsync_off(nullptr, true, "kmsdrm"));
+    CHECK_FALSE(resolve_vsync_off(nullptr, true, "KMSDRM"));   // SDL's own name
     CHECK(resolve_vsync_off(nullptr, true, "mali"));      // TrimUI: measured best
     CHECK(resolve_vsync_off(nullptr, true, "cocoa"));
     CHECK(resolve_vsync_off(nullptr, true, nullptr));     // no video yet
     CHECK(resolve_vsync_off("1", false, "kmsdrm"));       // env still wins
     CHECK_FALSE(resolve_vsync_off(nullptr, false, "kmsdrm"));
+}
+
+// hd-handheld pins smooth_subframes=2 with smooth_vsync=off; where kmsdrm
+// drops the vsync pin, the count is a hint, or the fill stops at 2 a tick.
+TEST_CASE("smooth_config: a count pinned with a dropped vsync-off caps nothing") {
+    CHECK(is_kmsdrm("KMSDRM"));
+    CHECK_FALSE(is_kmsdrm("mali"));
+    CHECK_FALSE(is_kmsdrm(nullptr));
+    CHECK_FALSE(resolve_subframes_explicit(nullptr, 2, true));
+    CHECK(resolve_subframes_explicit(nullptr, 2, false));
+    CHECK(resolve_subframes_explicit("2", 0, true));     // env still caps
 }
 
 TEST_CASE("smooth_config: parsing accepts the documented values only") {

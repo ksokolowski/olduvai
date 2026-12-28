@@ -30,7 +30,8 @@ struct FakeBindings : MenuBindings {
 // inside the frame.  Found 2026-10-07: "Triangle - top" (the PlayStation
 // family) did not fit, so its shapes go without the position.
 TEST_CASE("menu layout: every pad family's Gamepad rows fit their slab") {
-  for (const PadFamily fam : {PadFamily::kXbox, PadFamily::kNintendo, PadFamily::kPlayStation}) {
+  for (const PadFamily fam : {PadFamily::kXbox, PadFamily::kNintendo, PadFamily::kPlayStation,
+                               PadFamily::kGeneric}) {
     CAPTURE(static_cast<int>(fam));
     MenuModel m = built_in_menu_model();
     label_pad_rows(m, fam);

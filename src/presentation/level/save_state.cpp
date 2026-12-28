@@ -29,17 +29,18 @@ bool get(const std::vector<std::uint8_t>& b, std::size_t& pos, T& v) {
     return true;
 }
 
-void put_snaps(std::vector<std::uint8_t>& b,
-               const std::vector<EntitySnapshot>& v) {
+template <class Snap>
+void put_snaps(std::vector<std::uint8_t>& b, const std::vector<Snap>& v) {
     put(b, static_cast<std::uint32_t>(v.size()));
     for (const auto& s : v) put(b, s);
 }
 
+template <class Snap>
 bool get_snaps(const std::vector<std::uint8_t>& b, std::size_t& pos,
-               std::vector<EntitySnapshot>& v) {
+               std::vector<Snap>& v) {
     std::uint32_t n = 0;
     if (!get(b, pos, n)) return false;
-    if (pos + static_cast<std::size_t>(n) * sizeof(EntitySnapshot) > b.size())
+    if (pos + static_cast<std::size_t>(n) * sizeof(Snap) > b.size())
         return false;  // guard against a corrupt/huge count
     v.resize(n);
     for (auto& s : v)
@@ -146,6 +147,22 @@ void apply_header(const SaveHeader& h, systems::SystemsState& st) {
     st.current_level = h.current_level;
 }
 
+std::vector<WalkerSnapshot> snapshot_walkers(const systems::MarginSide& side) {
+    std::vector<WalkerSnapshot> out;
+    out.reserve(side.walkers.size());
+    for (const auto& w : side.walkers)
+        out.push_back({snapshot_entity(w.e), w.store_index});
+    return out;
+}
+
+void overlay_walkers(const std::vector<WalkerSnapshot>& saved, int saved_screen,
+                     systems::MarginSide& side) {
+    if (saved_screen != side.screen) return;
+    for (const auto& s : saved)
+        for (auto& w : side.walkers)
+            if (w.store_index == s.store_index) overlay_entity(s.e, w.e);
+}
+
 std::vector<std::uint8_t> serialize(const SaveState& s) {
     std::vector<std::uint8_t> b;
     put(b, s.hdr);
@@ -159,6 +176,16 @@ std::vector<std::uint8_t> serialize(const SaveState& s) {
         put_snaps(b, se.entities);
     }
     put(b, s.bound_key);
+    if (s.hdr.version >= 4) {
+        put(b, s.margin_left_screen);
+        put_snaps(b, s.margin_left);
+        put(b, s.margin_right_screen);
+        put_snaps(b, s.margin_right);
+    }
+    if (s.hdr.version >= 5) {
+        put(b, static_cast<std::uint32_t>(s.visited.size()));
+        for (const std::int32_t k : s.visited) put(b, k);
+    }
     return b;
 }
 
@@ -167,10 +194,11 @@ std::optional<SaveState> deserialize(const std::vector<std::uint8_t>& b) {
     SaveState s;
     if (!get(b, pos, s.hdr)) return std::nullopt;
     if (std::memcmp(s.hdr.magic, "OLSV", 4) != 0) return std::nullopt;
-    // v3 (layout-tagged) is the sole save format. The pre-release v2 (untagged)
+    // v3 to v5 (layout-tagged) load; v4 adds the margin stand-ins, v5 the
+    // visited screens. The pre-release v2 (untagged)
     // read branch was dropped for the first public release — there are no
     // public v2 saves to honour, and one format means one code path.
-    if (s.hdr.version != 3) return std::nullopt;
+    if (s.hdr.version < 3 || s.hdr.version > 5) return std::nullopt;
     std::uint32_t layout = 0;
     if (!get(b, pos, layout)) return std::nullopt;
     if (layout != sizeof(SaveHeader)) return std::nullopt;
@@ -198,6 +226,20 @@ std::optional<SaveState> deserialize(const std::vector<std::uint8_t>& b) {
         if (!get_snaps(b, pos, se.entities)) return std::nullopt;
     }
     if (!get(b, pos, s.bound_key)) return std::nullopt;
+    if (s.hdr.version >= 4) {
+        if (!get(b, pos, s.margin_left_screen)) return std::nullopt;
+        if (!get_snaps(b, pos, s.margin_left)) return std::nullopt;
+        if (!get(b, pos, s.margin_right_screen)) return std::nullopt;
+        if (!get_snaps(b, pos, s.margin_right)) return std::nullopt;
+    }
+    if (s.hdr.version >= 5) {
+        std::uint32_t n = 0;
+        if (!get(b, pos, n)) return std::nullopt;
+        if (n > 4096) return std::nullopt;  // sanity, as the store
+        s.visited.resize(n);
+        for (auto& k : s.visited)
+            if (!get(b, pos, k)) return std::nullopt;
+    }
     return s;
 }
 

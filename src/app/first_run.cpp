@@ -355,4 +355,40 @@ std::optional<std::filesystem::path> first_run_dialog(
     }
 }
 
+namespace {
+
+// `text` in lines of at most `width` characters, broken at spaces where
+// there are any; its own line breaks kept.
+std::vector<std::string> wrapped(const std::string& text, std::size_t width) {
+    std::vector<std::string> out;
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);) {
+        while (line.size() > width) {
+            std::size_t cut = line.rfind(' ', width);
+            if (cut == std::string::npos || cut == 0) cut = width;
+            out.push_back(line.substr(0, cut));
+            line.erase(0, line[cut] == ' ' ? cut + 1 : cut);
+        }
+        out.push_back(line);
+    }
+    return out;
+}
+
+}  // namespace
+
+void say_why_it_stopped(const std::string& text) {
+    std::fprintf(stderr, "%s\n", text.c_str());
+    if (!launched_from_gui()) return;
+    if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Olduvai stopped",
+                                 text.c_str(), nullptr) == 0)
+        return;
+    std::vector<std::string> lines = {"Olduvai stopped", ""};
+    for (const std::string& l : wrapped(ascii_only(text), 64))
+        lines.push_back(l);
+    lines.emplace_back("");
+    lines.emplace_back("Press any button to exit.");
+    if (!show_text_screen(lines))
+        std::fprintf(stderr, "(no page could be drawn to say so)\n");
+}
+
 }  // namespace olduvai::app

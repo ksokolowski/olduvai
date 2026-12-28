@@ -159,6 +159,35 @@ else
     fi
 fi
 
+# ── 5. widescreen: the open form keeps the margins ──
+# (The form drew over a 320 frame, so the margins went black while it was
+# open.  The left margin's columns must carry the scene, dimmed.)
+OUT="${WORK}/report_ws"
+mkdir -p "${OUT}"
+( cd "${WORK}" &&
+  XDG_CONFIG_HOME="${WORK}/cfg_ws" OLDUVAI_BUG_DIR="${WORK}/bug_reports_ws" \
+  OLDUVAI_WS_FORCE_MARGIN=120 OLDUVAI_MENU_SCRIPT="wait wait f5 shot esc right enter" \
+  OLDUVAI_MENU_SCRIPT_DIR="${OUT}" timeout 60 \
+  "${BINARY}" --no-config --play --level 1 --enhanced --hd-profile mmpx \
+  --render-scale 2 --aspect widescreen --window 1120x400 --music-device off \
+  --game-dir "${GAME_DIR}" --start-screen 1 >/dev/null 2>&1 )
+if [ ! -s "${OUT}/000.png" ]; then
+    echo "report_form: FAIL — widescreen form wrote no shot"; FAIL=1
+elif command -v python3 >/dev/null 2>&1 &&
+     python3 -c "import PIL" >/dev/null 2>&1; then
+    python3 - "${OUT}/000.png" <<'PY' || FAIL=1
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+w, h = im.size
+lit = sum(1 for y in range(0, h, 4) for x in range(0, w // 8, 4)
+          if sum(im.getpixel((x, y))) > 30)
+if lit == 0:
+    print("report_form: FAIL — the open form left the widescreen margins black")
+    sys.exit(1)
+PY
+fi
+
 if [ ${FAIL} -eq 0 ]; then
     echo "report_form: OK"
 fi

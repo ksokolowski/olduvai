@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <cctype>
 #include <cstdlib>
 #include <string>
 
@@ -64,6 +65,15 @@ inline bool apply_smooth_key(SmoothPresentConfig& c, const std::string& key,
     return false;
 }
 
+// SDL names it "KMSDRM"; SDL_VIDEODRIVER takes any case.  Null: no video yet.
+inline bool is_kmsdrm(const char* video_driver) {
+    if (video_driver == nullptr) return false;
+    std::string d(video_driver);
+    for (char& c : d)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return d == "kmsdrm";
+}
+
 // Sub-frame count.  Env set: [1,12] wins, anything else keeps `derived`.
 // Unset: a config value in [1,12] wins; 0 means `derived`.
 inline int resolve_subframe_count(const char* env, int config, int derived) {
@@ -79,9 +89,13 @@ inline int resolve_subframe_count(const char* env, int config, int derived) {
 
 // Was the count asked for (a ceiling on the vsync fill) or derived (a hint)?
 // Only an asked-for count caps (see smooth_present.hpp).  A set env var counts
-// even when invalid.
-inline bool resolve_subframes_explicit(const char* env, int config) {
-    return env != nullptr || (config >= 1 && config <= 12);
+// even when invalid.  A config count pinned with smooth_vsync=off is the
+// discrete path's; where that pin is dropped (kmsdrm) it caps nothing: two
+// pictures a tick on the A13 drew the first at alpha 0, 5% of refreshes even.
+inline bool resolve_subframes_explicit(const char* env, int config,
+                                       bool vsync_off_dropped = false) {
+    return env != nullptr ||
+           (!vsync_off_dropped && config >= 1 && config <= 12);
 }
 
 // Force the discrete fallback?  Any OLDUVAI_NO_VSYNC value does.  The config
@@ -93,9 +107,7 @@ inline bool resolve_subframes_explicit(const char* env, int config) {
 inline bool resolve_vsync_off(const char* env, bool config_off,
                               const char* video_driver = nullptr) {
     if (env != nullptr) return true;
-    if (config_off && video_driver != nullptr &&
-        std::string(video_driver) == "kmsdrm")
-        return false;
+    if (config_off && is_kmsdrm(video_driver)) return false;
     return config_off;
 }
 

@@ -20,6 +20,8 @@
 #include <vector>
 
 #include "doctest/doctest.h"
+#include "enhance/colour_look.hpp"
+#include "enhance/dedither.hpp"
 #include "enhance/parallel_rows.hpp"
 #include "enhance/upscale.hpp"
 
@@ -69,6 +71,40 @@ TEST_CASE("upscale row-band threading is bit-identical to serial") {
             REQUIRE(serial.size() == threaded.size());
             CHECK(serial == threaded);
         }
+    }
+}
+
+TEST_CASE("De-dither and Vivid threading is bit-identical to serial") {
+    using namespace olduvai::enhance;
+    const int w = 348, h = 200;   // a widescreen strip, as a screen change upscales
+    auto src = make_src(w, h);
+    // Checkerboards, alternating rows and their edges, so every De-dither
+    // rule fires on band boundaries too.
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const std::size_t i = (static_cast<std::size_t>(y) * w + x) * 4;
+            const int zone = (x / 40 + y / 30) % 3;
+            const bool on = zone == 0 ? (x + y) % 2 == 0 : zone == 1 ? y % 2 == 0 : false;
+            if (zone == 2) continue;
+            src[i] = on ? 180 : 60;
+            src[i + 1] = on ? 120 : 90;
+            src[i + 2] = on ? 40 : 200;
+            src[i + 3] = 255;
+        }
+    }
+    for (const Dedither mode : {Dedither::kStrict, Dedither::kLoose}) {
+        CAPTURE(static_cast<int>(mode));
+        // The two passes one after the other, serial: the reference.
+        auto serial = src;
+        set_parallel_rows_enabled(false);
+        dedither_rgba(serial, w, h, mode);
+        colour_look_rgba(serial, ColourLook::kVivid);
+        set_parallel_rows_enabled(true);
+        // The fused pass upscale_rgba runs, threaded.
+        std::vector<std::uint8_t> fused;
+        dedither_look_rgba(src, fused, w, h, mode, ColourLook::kVivid);
+        CHECK(serial != src);
+        CHECK(serial == fused);
     }
 }
 

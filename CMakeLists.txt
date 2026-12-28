@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 project(olduvai
-    VERSION 0.9.12
+    VERSION 0.9.13
     DESCRIPTION "Native recreation of the Prehistorik (1991) engine"
     LANGUAGES CXX C)
 
@@ -203,6 +203,8 @@ add_library(olduvai_formats
     src/enhance/xbrf.cpp
     src/enhance/xbrf_patterns.cpp
     src/enhance/xbrf_hwdiv.cpp
+    src/enhance/dedither.cpp
+    src/enhance/colour_look.cpp
     src/enhance/upscale.cpp
     src/enhance/incremental_upscale.cpp
     src/enhance/hd_asset_cache.cpp
@@ -214,6 +216,7 @@ add_library(olduvai_formats
     src/prepare/game_files.cpp
     src/prepare/game_archives.cpp
     src/systems/player.cpp
+    src/systems/margin_walkers.cpp
     src/systems/monster_ai.cpp
     src/systems/spawning.cpp
     src/systems/collisions.cpp
@@ -820,6 +823,9 @@ add_executable(olduvai_tests EXCLUDE_FROM_ALL
     tests/test_transitions.cpp
     tests/test_post_frame_steps.cpp
     tests/test_screen_topology.cpp
+    tests/test_dedither.cpp
+    tests/test_colour_look.cpp
+    tests/test_margin_walkers.cpp
     tests/test_upscale.cpp
     tests/test_incremental_upscale.cpp
     tests/test_upscale_threading.cpp
@@ -1070,6 +1076,19 @@ if(SDL2_FOUND)
     set_tests_properties(sdl_unit PROPERTIES
         ENVIRONMENT "SDL_AUDIODRIVER=dummy")
 
+    # Margin enemies: Walk and Live show a neighbour's monsters only from a
+    # visited screen, the ones the level starts awake included.  Loads real
+    # levels; skips (77) without game data.
+    add_executable(test_margin_visited EXCLUDE_FROM_ALL
+        tests/test_margin_visited.cpp)
+    target_include_directories(test_margin_visited PRIVATE src)
+    target_link_libraries(test_margin_visited PRIVATE olduvai_presentation
+                                                      ${OLDUVAI_SDL2})
+    target_compile_definitions(test_margin_visited PRIVATE
+        OLDUVAI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    add_test(NAME margin_visited COMMAND test_margin_visited)
+    set_tests_properties(margin_visited PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_text_overlay_edit EXCLUDE_FROM_ALL
         tests/test_text_overlay_edit.cpp)
     target_include_directories(test_text_overlay_edit PRIVATE src)
@@ -1196,6 +1215,13 @@ if(SDL2_FOUND AND _olduvai_shell_tests)
     # shared console makes the run a terminal launch) — see the script.  Not
     # 77, which means "needs the owner's game files" (the `assets` label).
     set_tests_properties(nofiles_screen PROPERTIES SKIP_RETURN_CODE 78)
+    # Damaged game files: exit 1, say so on stderr and, with no message box,
+    # on a drawn page.  77 without the game files.
+    add_test(NAME stopped_screen
+        COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/stopped_screen.sh"
+                "${CMAKE_SOURCE_DIR}/game_data"
+                "$<TARGET_FILE:olduvai>")
+    set_tests_properties(stopped_screen PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME reinit_smoke
         COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/reinit_smoke.sh"
                 "${CMAKE_SOURCE_DIR}/game_data"
@@ -1889,6 +1915,51 @@ if(SDL2_FOUND AND _olduvai_shell_tests)
         SKIP_RETURN_CODE 77
         DEPENDS olduvai)
 
+    # A replay feeds its inputs by the ticks that ran, so one recording plays
+    # the same game in Classic and Enhanced: the full clear of level 1, its
+    # Enhanced trace without the stopped ticks equal to Classic's. Skips (77)
+    # without game data or python3.
+    add_test(NAME replay_mode_parity
+        COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/replay_mode_parity.sh"
+                "${CMAKE_SOURCE_DIR}/game_data"
+                "$<TARGET_FILE:olduvai>")
+    set_tests_properties(replay_mode_parity PROPERTIES
+        SKIP_RETURN_CODE 77
+        DEPENDS olduvai)
+
+    # De-dither (enhance/dedither.hpp) reaches Enhanced's picture in each mode
+    # and never Classic's. Skips (77) without game data.
+    add_test(NAME dedither
+        COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/dedither.sh"
+                "${CMAKE_SOURCE_DIR}/game_data"
+                "$<TARGET_FILE:olduvai>")
+    set_tests_properties(dedither PROPERTIES
+        SKIP_RETURN_CODE 77
+        DEPENDS olduvai)
+
+    # The colour look (enhance/colour_look.hpp) reaches Enhanced's picture and
+    # never Classic's; original is the default.  Skips (77) without game data.
+    add_test(NAME colour_look
+        COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/colour_look.sh"
+                "${CMAKE_SOURCE_DIR}/game_data"
+                "$<TARGET_FILE:olduvai>")
+    set_tests_properties(colour_look PROPERTIES
+        SKIP_RETURN_CODE 77
+        DEPENDS olduvai)
+
+    # Margin enemies (systems/margin_walkers.hpp): Walk leaves the game as it
+    # is and shows the stand-ins walking; Live carries them into play on a
+    # side entry, the same on any window. Skip (77) without game data.
+    foreach(_mt margin_walk margin_live)
+        add_test(NAME ${_mt}
+            COMMAND ${OLDUVAI_TEST_SH} "${CMAKE_SOURCE_DIR}/tests/${_mt}.sh"
+                    "${CMAKE_SOURCE_DIR}/game_data"
+                    "$<TARGET_FILE:olduvai>")
+        set_tests_properties(${_mt} PROPERTIES
+            SKIP_RETURN_CODE 77
+            DEPENDS olduvai)
+    endforeach()
+
     # The Enhanced presentation sequences (screen pan, fades, secret slide, L3
     # descent) run no game ticks: the same replays with smooth and with instant
     # transitions give identical traces, so a key held through one acts at the
@@ -2061,7 +2132,7 @@ list(LENGTH _olduvai_tests _olduvai_total)
 # register only the two non-SDL gated tests (screen_tiles, sqz_parity) — as do
 # builds with no shell interpreter, since the other 18 are all .sh-driven.
 if(SDL2_FOUND AND _olduvai_shell_tests)
-    set(_olduvai_gated_expected 75)   # +1: timedemo, -1: viewer_shot (the viewer removed), +1: output_filter, +1: save_notice, +1: transitions_stop_time, +1: quit_shortcut, +1: sigterm_quits, +1: enhanced_time_stop, +1: golden_trace_l5s9_trunk_warp, +1: dirty_verify, +1: l3_descent, +1: reinit_in_place, +1: aspect_live, +1: title_style_smooth, +1: boss_pause_midinterp, +1: play_shot_determinism, +1: level_edge_margins, +1: aspect_hd_text, +1: balloon_flyaway, +1: food_gate_transition, +1: boss_report, +1: golden_trace_l5s18_exit, +1: tally_no_flash, +1: hd_text_screens, +2: L4/L6 fights, +1: L6 slam-hd, +2: pause 4:3/stretch, +1: gameover_shot, +10: the adopted oracle scenarios (§3.15 item 2), +2: boss_l2/l6_victory
+    set(_olduvai_gated_expected 82)   # +1: stopped_screen, +1: margin_visited, +1: colour_look, +2: margin_walk, margin_live, +1: dedither, +1: replay_mode_parity, +1: timedemo, -1: viewer_shot (the viewer removed), +1: output_filter, +1: save_notice, +1: transitions_stop_time, +1: quit_shortcut, +1: sigterm_quits, +1: enhanced_time_stop, +1: golden_trace_l5s9_trunk_warp, +1: dirty_verify, +1: l3_descent, +1: reinit_in_place, +1: aspect_live, +1: title_style_smooth, +1: boss_pause_midinterp, +1: play_shot_determinism, +1: level_edge_margins, +1: aspect_hd_text, +1: balloon_flyaway, +1: food_gate_transition, +1: boss_report, +1: golden_trace_l5s18_exit, +1: tally_no_flash, +1: hd_text_screens, +2: L4/L6 fights, +1: L6 slam-hd, +2: pause 4:3/stretch, +1: gameover_shot, +10: the adopted oracle scenarios (§3.15 item 2), +2: boss_l2/l6_victory
 else()
     set(_olduvai_gated_expected 2)
 endif()
@@ -2137,7 +2208,8 @@ set(_olduvai_test_targets olduvai_tests test_settings_apply
     test_boss_widescreen test_confirm_dialog test_screen_tiles
     test_sqz_parity test_text_editor test_report_templates test_scaler_goldens)
 if(TARGET olduvai_sdl_tests)
-    list(APPEND _olduvai_test_targets olduvai_sdl_tests test_text_overlay_edit)
+    list(APPEND _olduvai_test_targets olduvai_sdl_tests test_text_overlay_edit
+                                      test_margin_visited)
 endif()
 # The script-driven suites (golden_trace, the shot/scenario walks) execute
 # the game and trace binaries, so `tests` builds those too.

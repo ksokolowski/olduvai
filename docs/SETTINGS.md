@@ -25,7 +25,7 @@ returns to the defaults.
 | `dos` | The 1991 game, faithful to its quirks (the engine defaults). |
 | `hd` | Enhanced: HD upscaling, widescreen, smooth motion, vector HUD. |
 | `dos-handheld` | `dos` for a handheld: a panel narrower than 16:10 (640×480, 1024×768) is filled at 4:3. |
-| `hd-handheld` | `hd` for a handheld: `xbrf` and lighter pacing, at the largest scale (×2 to ×4) whose frame fits the panel, filling a panel narrower than 16:10 at 4:3 and widescreen otherwise. The panel is the display's own size, or `OLDUVAI_PANEL=WxH` (the PortMaster launcher passes PortMaster's). The log's `display: panel` line says what it chose. |
+| `hd-handheld` | `hd` for a handheld: `xbrf` and lighter pacing, at the largest scale (×2 to ×4) whose frame fits the panel, filling a panel narrower than 16:10 at 4:3 and widescreen otherwise. The panel is `OLDUVAI_PANEL=WxH` (the PortMaster launcher passes PortMaster's), else a windowed `--window WxH`, else the display's own size. The log's `display: panel` line says what it chose. |
 
 *Options → Style* switches between Classic and Enhanced within the family
 the session started in.
@@ -46,7 +46,10 @@ the session started in.
 | `enhanced` | `true` / `false` — the Enhanced HD umbrella |
 | `hd_profile` | `native`, `retro`, `smooth`, `eagle`, `xbrf`, `mmpx`, `omniscale` (default); an old `xbr` or `xbrz` reads as `xbrf` |
 | `render_scale` | `2` to `6` (a handheld profile picks 2 to 4 for the panel).  `5` and `6` are for a desktop 4K screen, with `xbrf` or `omniscale` only; the other upscalers stop at `4` |
-| `aspect` | `keep`, `4:3`, `stretch`, `widescreen` |
+| `aspect` | `keep`, `4:3`, `stretch`, `widescreen`.  The menu shows the shapes under *Options → Video → Aspect* and `widescreen` as its own row, *Options → Video → Widescreen* (Enhanced only); turning it off returns to the shape you had. |
+| `dedither` | `strict` (default), `loose` or `off`: Enhanced turns the art's checkerboard and alternating-line dither into the tone between its two colours before upscaling, so the upscaler draws shading instead of a pattern. `loose` also takes a checkerboard's edges, and softens some fine strokes that are not dither. Classic is never changed. *Options → Video → De-dither.* |
+| `colour` | `vivid` (default) or `original`: Enhanced draws the art with more saturation and a little more contrast; `original` keeps the game's palette. Classic is never changed. *Options → Video → Colour.* |
+| `margin_enemies` | `walk` (default), `live` or `still`: in Enhanced with Widescreen on, the monsters of the neighbouring screens, once woken on an earlier visit, walk their platforms in the margins (a screen not yet visited shows none). `live` also hands them to play when you walk into their screen: a monster carries on from where its stand-in was, unless it is near the edge you arrive at or off your height, where it waits hidden as in the original. `still` keeps them standing at their posts. A change applies at the next screen. *Options → Video → Margin enemies.* |
 | `output_filter` | `nearest` (default) or `sharp`: in a window that is not a whole multiple of the picture, `sharp` keeps every pixel the same size and softens only its edges (Enhanced; Classic always scales by whole multiples). *Options → Video → Filter.* |
 | `fullscreen` | `true` / `false` (ALT+ENTER toggles) |
 | `vga_scan` | `true` / `false` — the VGA hold-frame scanout (Classic) |

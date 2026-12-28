@@ -21,6 +21,7 @@
 #include "presentation/render/text_overlay.hpp"
 #include "presentation/render/tile_patterns.hpp"
 #include "presentation/render/widescreen.hpp"
+#include "systems/monster_ai.hpp"   // is_l7_asleep
 #include "systems/player.hpp"
 
 namespace olduvai::presentation {
@@ -113,6 +114,8 @@ void WidescreenPresenter::set_draw_banners(
 // header).
 void WidescreenPresenter::draw_wide_foreground(RenderTarget& wrt) {
     FrameStats::Timer fg(stats, &FrameStats::fg_ms);
+    // First, so the live sprites draw over a stand-in reaching the centre.
+    draw_margin_monsters(wrt);   // Tier-1 living margins
     presentation::draw_entities(wrt, *ctx_.state, *ctx_.render,
                                 /*draw_player=*/true);
     // L7 lava bubbles are reflected into the margin on purpose: unclip first.
@@ -122,7 +125,6 @@ void WidescreenPresenter::draw_wide_foreground(RenderTarget& wrt) {
         wrt, *ctx_.state, *ctx_.render, /*mirror_left=*/!left_ok_,
         /*mirror_right=*/!right_ok_);
     if (ctx_.draw_overlay_tail) ctx_.draw_overlay_tail(wrt);
-    draw_margin_monsters(wrt);   // Tier-1 living margins
 }
 
 // Everything draw_wide_hud_text puts in the overlay, as one key.  A zero banner
@@ -352,7 +354,18 @@ bool WidescreenPresenter::present_path() const {
            (left_ok_ || right_ok_ || secret_selftile() || surface_selffill());
 }
 
-// Margin monsters: cycle walk sprites in place once per tick.  No movement,
+FrameBuffer WidescreenPresenter::wide_frame_for(const FrameBuffer& center) {
+    if (!present_path() || native_w_ <= 320) return center;
+    std::vector<std::uint8_t> wbuf;
+    wrap_wide_for(center, /*is_present=*/true, wbuf);
+    FrameBuffer wide{native_w_, 200};
+    if (wbuf.size() != wide.px.size()) return center;
+    wide.px = std::move(wbuf);
+    return wide;
+}
+
+// Margin monsters: cycle walk sprites in place once per tick (a level 7
+// sleeper keeps lying).  No movement,
 // RNG or collision; the spawn-post anchor keeps entry pop-free.  L3A alternates
 // follow the global phase counter.
 void WidescreenPresenter::tick_margin_monsters() {
@@ -360,6 +373,7 @@ void WidescreenPresenter::tick_margin_monsters() {
     auto tick_margin = [&](std::vector<core::Entity>& v,
                            bool face_left) {
         for (auto& m : v) {
+            if (systems::is_l7_asleep(m)) continue;   // lies as on its screen
             ++m.state_counter;
             const bool use_alt =
                 m.alt_spr_num >= 0 &&
@@ -382,34 +396,41 @@ void WidescreenPresenter::tick_margin_monsters() {
 }
 
 // Draw the margin monsters on a wide target (origin_x = margin_).  Lists are in
-// neighbour coordinates (-320 / +320); each side is clipped to its margin so
-// nothing draws over the live centre.
+// neighbour coordinates (-320 / +320).  Unclipped: one standing by the border
+// reaches into the centre as a live sprite reaches into the margin, drawn
+// under the live foreground.
 void WidescreenPresenter::draw_margin_monsters(RenderTarget& wrt) {
     const auto saved_lo = wrt.clip_x_lo;
     const auto saved_hi = wrt.clip_x_hi;
-    auto draw_side = [&](const std::vector<core::Entity>& v, int shift,
-                         int lo, int hi) {
-        wrt.clip_x_lo = lo;
-        wrt.clip_x_hi = hi;
-        for (const auto& m : v) {
-            if (m.sprite < 0 ||
-                m.sprite >=
-                    static_cast<int>(ctx_.render->entity_sprites.size()))
-                continue;
-            presentation::blit_sprite(
-                wrt,
-                ctx_.render->entity_sprites[static_cast<std::size_t>(
-                    m.sprite)],
-                ctx_.render->palette, m.x + shift, m.y, m.facing_left);
+    const int saved_origin = wrt.origin_x;
+    const bool saved_float = wrt.use_float_pos;
+    // Neighbour coordinates, so the origin moves by a screen; positions are
+    // integers here (the margin keeps no sub-pixel state).
+    wrt.use_float_pos = false;
+    wrt.clip_x_lo = -(1 << 28);
+    wrt.clip_x_hi = 1 << 28;
+    // Still: every monster at its spawn post.  Walk and Live: what the
+    // systems hold, the rest as stored and the stand-ins walking.
+    const systems::MarginWalkers& mw = ctx_.state->margin;
+    const auto draw_side = [&](const std::vector<core::Entity>& posts,
+                               const systems::MarginSide& side, int shift) {
+        wrt.origin_x = saved_origin + shift;
+        const auto draw = [&](const core::Entity& m) {
+            presentation::draw_entity(wrt, *ctx_.render, m);
+        };
+        if (mw.mode == systems::MarginMode::kStill) {
+            for (const auto& m : posts) draw(m);
+            return;
         }
+        for (const auto& m : side.resting) draw(m);
+        for (const auto& w : side.walkers) draw(w.e);
     };
-    if (left_ok_)
-        draw_side(left_mons_, -320, 0, margin_ * wrt.scale);
-    if (right_ok_)
-        draw_side(right_mons_, +320, (margin_ + 320) * wrt.scale,
-                  1 << 28);
+    if (left_ok_) draw_side(left_mons_, mw.left, -320);
+    if (right_ok_) draw_side(right_mons_, mw.right, +320);
     wrt.clip_x_lo = saved_lo;
     wrt.clip_x_hi = saved_hi;
+    wrt.origin_x = saved_origin;
+    wrt.use_float_pos = saved_float;
 }
 
 // Steady widescreen present: compose the centre background (no entities),

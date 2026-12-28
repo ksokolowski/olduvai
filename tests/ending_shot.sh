@@ -101,7 +101,7 @@ check_one "${FIX}/ending_rise30_golden.sha256" "rise step 30" \
 # did), so the frame the skip leaves on screen follows the wall clock.
 check_one "${FIX}/ending_skip_fade_half_golden.sha256" "Enhanced skip, fade frame 27" \
     "OLDUVAI_ENDING_SKIP=20 OLDUVAI_ENDING_SHOT_FRAME=27" \
-    "--enhanced --transitions classic --hd-profile mmpx --render-scale 2"
+    "--enhanced --transitions classic --hd-profile mmpx --dedither off --colour original --render-scale 2"
 # The Classic skip: the EXE clears the frame to black and shows it before
 # fading the music (Game_WinSequence 0x02b4-0x02cf), so the frame a press at
 # rise step 20 leaves is all black.
@@ -117,7 +117,7 @@ shot_hash() {   # <env assignments>
     env XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_ENDING_SHOT="${SHOT}" $1 \
         timeout 60 "${BINARY}" --play --level 8 --window 640x400 \
         --game-dir "${GAME_DIR}" --enhanced --transitions classic \
-        --hd-profile mmpx --render-scale 2 >/dev/null 2>&1
+        --hd-profile mmpx --dedither off --colour original --render-scale 2 >/dev/null 2>&1
     rm -rf "${CFG_DIR}"
     [ -s "${SHOT}" ] && sha256 "${SHOT}"
 }

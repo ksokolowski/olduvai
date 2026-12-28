@@ -220,9 +220,6 @@ BossRunResult run_boss_level(GameOptions& opts, int internal_level,
         // path.
         if (running && report_form.open()) {
             wsb.rebuild_if_resized();
-            const auto show_native = [&](FrameBuffer& f) {
-                arena.show_native(f);
-            };
             const auto write_report = [&](const FrameBuffer& shot_fb,
                                           const BugAnnotations& ann) {
                 write_boss_report(fight, boss_ops, frame, assets, view,
@@ -234,7 +231,9 @@ BossRunResult run_boss_level(GameOptions& opts, int internal_level,
                                           nullptr, nullptr};
                          boss_ops.render_frame(prt);
                      },
-                     show_native, write_report, assets.charset, bone,
+                     [&](FrameBuffer& f) { arena.show_native(f); },
+                     arena.form_widen(boss_ops.render_sprites),
+                     write_report, assets.charset, bone,
                      bone_palette, frame_ms}))
                 continue;
         }

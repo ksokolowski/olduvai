@@ -27,10 +27,12 @@ namespace olduvai::presentation {
 
 struct SaveHeader {
     char magic[4] = {'O', 'L', 'S', 'V'};
-    // Version 3, the only format: full state + a trailing layout tag
-    // (sizeof(SaveHeader)), so a save from a different layout is rejected
-    // instead of loading shifted data.
-    std::int32_t version = 3;
+    // Version 4: full state + a trailing layout tag (sizeof(SaveHeader)), so a
+    // save from a different layout is rejected instead of loading shifted
+    // data; then the margin stand-ins (Walk and Live).  Version 5: then the
+    // screens visited (which neighbours' monsters the margins show).
+    // Versions 3 (no stand-ins) and 4 (no visited screens) still load.
+    std::int32_t version = 5;
     std::int32_t level = 1;            // DISPLAY level (run_game jumps here)
     std::uint32_t rng = 0;             // Rand_LCG16 32-bit state
     systems::PlayerState player{};     // whole (trivially copyable)
@@ -71,6 +73,14 @@ struct EntitySnapshot {
 };
 static_assert(std::is_trivially_copyable_v<EntitySnapshot>);
 
+// A margin stand-in (systems/margin_walkers.hpp): its entity's runtime fields
+// and the index of the entity it stands in for in its screen's stored list.
+struct WalkerSnapshot {
+    EntitySnapshot e;
+    std::int32_t store_index = -1;
+};
+static_assert(std::is_trivially_copyable_v<WalkerSnapshot>);
+
 struct ScreenEntities {
     std::int32_t key = 0;   // g.store key
     std::vector<EntitySnapshot> entities;
@@ -81,11 +91,24 @@ struct SaveState {
     std::vector<EntitySnapshot> entities;   // current (live) screen
     std::vector<ScreenEntities> store;      // every visited screen's list
     std::int32_t bound_key = -1;
+    // The margin stand-ins of Walk and Live (v4); empty, screens -1, in Still.
+    std::int32_t margin_left_screen = -1, margin_right_screen = -1;
+    std::vector<WalkerSnapshot> margin_left, margin_right;
+    // The store keys visited (v5); empty before v5, read as the bound screen
+    // only.
+    std::vector<std::int32_t> visited;
 };
 
 // Per-entity snapshot / overlay (the runtime fields only).
 EntitySnapshot snapshot_entity(const core::Entity& e);
 void overlay_entity(const EntitySnapshot& s, core::Entity& e);
+
+// The margin stand-ins: their snapshots, and the overlay that puts a
+// save's back onto the ones a bind rebuilt, matched by store index, only when
+// the side shows the same screen.
+std::vector<WalkerSnapshot> snapshot_walkers(const systems::MarginSide& side);
+void overlay_walkers(const std::vector<WalkerSnapshot>& saved, int saved_screen,
+                     systems::MarginSide& side);
 
 // Header capture / apply (scalars + player; not entities, not RNG seed).
 SaveHeader capture_header(const systems::SystemsState& st, int display_level);

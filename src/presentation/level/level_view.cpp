@@ -182,6 +182,7 @@ ReportFormService::FreezeDeps LevelView::report_deps(bool god_active,
             [this](FrameBuffer& f) {
                 upload_and_show_(f, /*with_hud=*/false, /*do_present=*/true);
             },
+            [this](const FrameBuffer& f) { return wsp_.wide_frame_for(f); },
             [this, &g, display_level, internal](const FrameBuffer& shot,
                                                 const BugAnnotations& ann) {
                 write_report(g, shot, ann, display_level, internal);

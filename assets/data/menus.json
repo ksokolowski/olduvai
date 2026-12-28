@@ -74,9 +74,9 @@
     "controls_shortcuts": {
       "header": "SHORTCUTS",
       "items": [
-        { "id": "sc0", "type": "readout", "label": "Hold Select, then press:" },
-        { "id": "sc1", "type": "readout", "label": "R1      Quicksave" },
-        { "id": "sc2", "type": "readout", "label": "L1      Quickload" },
+        { "id": "sc0", "type": "readout", "label": "Hold {back}, then press:" },
+        { "id": "sc1", "type": "readout", "label": "{rightshoulder}      Quicksave" },
+        { "id": "sc2", "type": "readout", "label": "{leftshoulder}      Quickload" },
         { "id": "sc3", "type": "readout", "label": "Top     Cheats, if on" },
         { "id": "sc4", "type": "readout", "label": "Left    Bug report" },
         { "id": "sc5", "type": "readout", "label": "Keyboard: F6 save, F9 load," },
@@ -102,10 +102,14 @@
       "header": "VIDEO",
       "items": [
         { "id": "hd_profile", "type": "choice", "label": "Upscaler", "key": "hd_profile", "values": ["native", "retro", "smooth", "eagle", "xbrf", "mmpx", "omniscale"], "value_labels": ["Off", "Nearest", "Scale2x/3x", "Eagle", "xBRF", "MMPX", "OmniScale"], "hint": "live" },
-        { "id": "aspect", "type": "choice", "label": "Aspect", "key": "aspect", "values": ["keep","widescreen","4:3","stretch"], "value_labels": ["Keep","Widescreen","4:3","Stretch"], "hint": "live" },
+        { "id": "aspect", "type": "choice", "label": "Aspect", "key": "aspect", "values": ["keep","4:3","stretch","widescreen"], "value_labels": ["Keep","4:3","Stretch","Widescreen"], "hint": "live" },
         { "id": "render_scale", "type": "choice", "label": "Render scale", "key": "render_scale", "values": [2, 3, 4, 5, 6], "restart": true, "hint": "applies now" },
         { "id": "hd_runs", "type": "readout", "label": "Runs", "key": "hd_runs" },
         { "id": "output_filter", "type": "choice", "label": "Filter", "key": "output_filter", "values": ["nearest","sharp"], "value_labels": ["Nearest","Sharp"], "hint": "live" },
+        { "id": "dedither", "type": "choice", "label": "De-dither", "key": "dedither", "values": ["off","strict","loose"], "value_labels": ["Off","Strict","Loose"], "hint": "applies now" },
+        { "id": "colour", "type": "choice", "label": "Colour", "key": "colour", "values": ["original","vivid"], "value_labels": ["Original","Vivid"], "hint": "applies now" },
+        { "id": "widescreen", "type": "choice", "label": "Widescreen", "key": "widescreen", "values": ["off","on","enhanced_only"], "value_labels": ["Off","On","Enhanced only"], "hint": "live" },
+        { "id": "margin_enemies", "type": "choice", "label": "Margin enemies", "key": "margin_enemies", "values": ["still","walk","live"], "value_labels": ["Still","Walk","Live"], "hint": "next screen" },
         { "id": "fullscreen", "type": "toggle", "label": "Fullscreen", "key": "fullscreen" },
         { "id": "back", "type": "back", "label": "Back" }
       ]

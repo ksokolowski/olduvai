@@ -183,7 +183,15 @@ void run_tick(SystemsState& state, const FrameInputs& inputs, bool paused) {
     if (!paused) try_complete_sign_teleport(state);
     state.skip_player_update = tick_cave_descent(state);
     state.time_stopped = !paused && enhanced_fx_stops_time(state);
-    if (!paused && !state.time_stopped) run_frame(state, inputs);
+    if (!paused && !state.time_stopped) {
+        // The margin stand-ins walk with the world, on the counters the
+        // screen's own monsters saw: the frame before run_frame advances it,
+        // the L3A phase after update_entities steps it (first, before any
+        // monster moves).  They touch nothing the frame loop reads.
+        const int frame = state.frame_counter;
+        run_frame(state, inputs);
+        tick_margin_walkers(state.margin, frame, state.l3a_phase_counter);
+    }
 }
 
 void end_tick(SystemsState& state, bool god) {

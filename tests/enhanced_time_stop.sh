@@ -104,7 +104,9 @@ if held < 14:
     fails.append("the frame counter held %d frames during the arrival, want "
                  ">= 14 (time stopped)" % held)
 # The longest stop (the cave sign's departure and arrival) holds the level
-# timer too: a wrap already due waits for the first tick that runs.
+# timer too.  Its first row is the sign's tick, which ran (here it takes the
+# wrap that was due, as Classic's teleport tick does); a wrap due inside the
+# stop waits (test_post_frame_steps, time_stops_this_tick).
 first, last, i = 0, 0, 0
 while i < len(enh) - 1:
     j = i
@@ -114,7 +116,7 @@ while i < len(enh) - 1:
     if j - i > last - first:
         first, last = i, j
     i = j + 1
-timers = {r["timer"] for r in enh[max(first - 1, 0):last + 1]}
+timers = {r["timer"] for r in enh[first:last + 1]}
 if last - first < 24:
     fails.append("the cave sign's stop held the counter %d frames, want "
                  ">= 24 (departure + arrival)" % (last - first))

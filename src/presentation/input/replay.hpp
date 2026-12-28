@@ -53,8 +53,8 @@ private:
 // Record the live inputs in InputReplay's schema (--record-inputs): one
 // {"time_ms":T,"key":K,"action":"press"|"release"} line per key change, with
 // T = frame * 55 (the reader's inverse).  Pass the frame the reader will
-// resolve (frame + 1 when the loop reads replay.at(frame+1)), so recording a
-// replay round-trips byte for byte.
+// resolve (RunCapture::tick_done passes the tick the replay reads it at), so
+// recording a replay round-trips byte for byte.
 class InputRecorder {
 public:
     bool open(const std::string& path);
@@ -79,6 +79,18 @@ struct RunCapture {
     InputReplay replay;
     TraceWriter trace;
     InputRecorder input_rec;
+    // Inputs are keyed by the ticks that ran, not by loop frames: a tick in
+    // which Enhanced stops game time (enhanced_fx_stops_time) takes none, so
+    // one recording plays the same game in Classic and Enhanced.  A replay
+    // reads input_tick + 1; the reference engine counts the same way.
+    int input_tick = 0;
+
+    // After the tick: a tick that ran takes its input (and records it).
+    void tick_done(bool ran, const systems::FrameInputs& in) {
+        if (!ran) return;
+        ++input_tick;
+        input_rec.record(input_tick, in);
+    }
 
     void open(const std::string& replay_path, const std::string& trace_path,
               const std::string& record_inputs_path);

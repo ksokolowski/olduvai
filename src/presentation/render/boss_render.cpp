@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "presentation/render/boss_widescreen.hpp"   // l2_dino_wide_x
 #include "systems/boss_l2.hpp"
 #include "systems/boss_l4.hpp"
 #include "systems/boss_l6.hpp"
@@ -133,20 +134,21 @@ void render_l2_sprites(RenderTarget& t, const BossAssets& a,
     const int tt = boss.stomp_timer;
     if ((tt > 49 && tt < 52) || tt > 53) blit_at(t, a.spr, 32, a.palette, 155, 39);
     if (tt > 51 && tt < 54) blit_at(t, a.spr, 33, a.palette, 155, 39);
-    // Projectiles.
+    // Projectiles (the small dinos).  In the wide arena (origin_x = the
+    // margin) past the classic edges they are drawn stretched out to the
+    // margin's outer edge (l2_dino_wide_x); Classic draws them as is.
     for (const auto& s : boss.slots) {
-        const float sfx = fsel(t.use_float_pos, s.fx, s.x);
+        int idx = -1;
         if (s.ptype == 1) {
             const int base = s.direction == 0 ? kL2ProjSprRight : kL2ProjSprLeft;
-            blit_at(t, a.spr,
-                    base + kL2ProjAnim[static_cast<std::size_t>(s.frame)],
-                    a.palette, sfx, static_cast<float>(kL2ProjY));
+            idx = base + kL2ProjAnim[static_cast<std::size_t>(s.frame)];
         } else if (s.ptype == 2) {
-            blit_at(t, a.spr,
-                    s.direction == 1 ? kL2ProjSprDyingLeft
-                                     : kL2ProjSprDyingRight,
-                    a.palette, sfx, static_cast<float>(kL2ProjY));
+            idx = s.direction == 1 ? kL2ProjSprDyingLeft : kL2ProjSprDyingRight;
         }
+        if (idx < 0 || idx >= static_cast<int>(a.spr.size())) continue;
+        const float w = a.spr[static_cast<std::size_t>(idx)].width;
+        const float sfx = l2_dino_wide_x(fsel(t.use_float_pos, s.fx, s.x), w, t.origin_x);
+        blit_at(t, a.spr, idx, a.palette, sfx, static_cast<float>(kL2ProjY));
     }
     render_boss_player_fb(t, p, a.spr, a.palette);
 }

@@ -30,7 +30,7 @@ int hd_scale_for(bool enhanced, const std::string& hd_profile, int render_scale)
 ApplyTier classify_change(const std::string& key, const std::string& new_value,
                           const DisplaySettings& cur) {
     if (key == "music_volume" || key == "sfx_volume" || key == "fullscreen" ||
-        key == "aspect" || key == "output_filter")
+        key == "aspect" || key == "output_filter" || key == "margin_enemies")
         return ApplyTier::Live;
 
     // The pad and keyboard mappings: applied with the Apply (StagingBindings
@@ -72,6 +72,17 @@ ApplyTier classify_change(const std::string& key, const std::string& new_value,
         return next == now ? ApplyTier::PersistOnly : ApplyTier::Reinit;
     }
 
+    // An input to every upscale: a change rebuilds the display, so no kept
+    // picture stays.  Classic (scale 1) never upscales.
+    const auto upscale_input = [&](const std::string& now) {
+        return new_value == now ||
+                       hd_scale_for(cur.enhanced, cur.hd_profile, cur.render_scale) == 1
+                   ? ApplyTier::PersistOnly
+                   : ApplyTier::Reinit;
+    };
+    if (key == "dedither") return upscale_input(cur.dedither);
+    if (key == "colour") return upscale_input(cur.colour);
+
     if (key == "music_device")
         return new_value == cur.music_device ? ApplyTier::PersistOnly : ApplyTier::Reinit;
     if (key == "sfx_backend")
@@ -94,6 +105,10 @@ bool set_display_key(DisplaySettings& d, const std::string& key,
         d.music_device = value;
     } else if (key == "sfx_backend") {
         d.sfx_backend = value;
+    } else if (key == "dedither") {
+        d.dedither = value;
+    } else if (key == "colour") {
+        d.colour = value;
     } else {
         return false;
     }

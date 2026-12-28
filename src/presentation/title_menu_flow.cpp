@@ -283,6 +283,7 @@ private:
         // Volume and fullscreen were previewed live, as was aspect (rt).
         h.apply_change = [this](const StagedChange& ch, ApplyTier) {
             set_display_key(target_, ch.key, ch.new_value);
+            if (ch.key == "margin_enemies") ctx_.rt.margin_enemies = ch.new_value;
         };
         h.apply_done = [this](bool) { apply(); };
         h.confirm_note = [](bool any_reinit, bool any_persist) {

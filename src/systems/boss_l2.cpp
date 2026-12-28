@@ -63,10 +63,10 @@ void spawn_projectile(L2ProjectileSlot& slot, L2BossState& boss) {
     if (boss.cooldown != 0) return;
     if (lcg() % 100 > 50) {
         slot.direction = 1;
-        slot.x = 360;
+        slot.x = kL2ProjSpawnRight;
     } else {
         slot.direction = 0;
-        slot.x = -40;
+        slot.x = kL2ProjSpawnLeft;
     }
     log_spawn_side(slot.direction);
     slot.ptype = 1;
@@ -84,10 +84,10 @@ void fly_projectile(L2ProjectileSlot& slot, BossPlayerState& p,
     int x = slot.x;
     if (slot.direction == 1) {
         x -= 4;
-        if (x < -100) slot.ptype = 0;
+        if (x < kL2ProjGoneLeft) slot.ptype = 0;
     } else {
         x += 4;
-        if (x > 400) slot.ptype = 0;
+        if (x > kL2ProjGoneRight) slot.ptype = 0;
     }
     slot.x = x;
     // Club deflection — right-facing swing.
@@ -99,7 +99,7 @@ void fly_projectile(L2ProjectileSlot& slot, BossPlayerState& p,
     }
     // Club deflection — left-facing swing.
     if (p.facing_left && p.club_flag == 1 && p.x > x &&
-        x + 36 > p.x && p.y + 30 > kL2ProjY &&
+        x + kL2ClubReachLeft > p.x && p.y + 30 > kL2ProjY &&
         p.y - 10 < kL2ProjY) {
         boss.sfx_hit_pending = true;
         slot.ptype = 2;
@@ -122,10 +122,10 @@ void bounce_projectile(L2ProjectileSlot& slot) {
     int x = slot.x;
     if (slot.direction == 1) {
         x -= 16;
-        if (x < -100) slot.ptype = 0;
+        if (x < kL2ProjGoneLeft) slot.ptype = 0;
     } else {
         x += 16;
-        if (x > 400) slot.ptype = 0;
+        if (x > kL2ProjGoneRight) slot.ptype = 0;
     }
     slot.x = x;
 }
@@ -158,7 +158,7 @@ void update_l2_boss_frame(BossPlayerState& p, L2BossState& boss,
     check_knockback(p);
     update_boss_player(p, in.left, in.right, in.jump, in.fire);
     update_boss_club(p);
-    if (p.x < 6) p.x = 6;
+    if (p.x < kL2PlayerMinX) p.x = kL2PlayerMinX;
     if (p.halo_flag == 0) update_projectiles(p, boss);
     if (boss.health == kBossWinThreshold) boss.win_flag = true;   // JE exact
 }

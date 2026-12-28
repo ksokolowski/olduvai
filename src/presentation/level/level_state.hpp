@@ -8,7 +8,9 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -87,6 +89,14 @@ struct Loaded {
     // every screen transition: kills stay dead, pickups stays taken.
     // Keys: surface screen | 1000+cave | 2000+secret.
     std::map<int, std::vector<core::Entity>> store;
+    // The store keys of the screens the player has been on this level: Walk
+    // and Live show a neighbour's monsters only from one of these (a monster
+    // that starts awake would otherwise walk before its screen is reached).
+    std::set<int> visited;
+    // Margin enemies' mode for the next bind (level/margin_mode.hpp), read
+    // from the live options so a menu change applies at the next screen.
+    // Unset: Still.
+    std::function<systems::MarginMode()> margin_mode_of;
     // In-memory per-asset HD upscale cache — cleared at level teardown.
     enhance::HdAssetCache hd_cache;
     int bound_key = -1;

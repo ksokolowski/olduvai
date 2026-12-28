@@ -129,6 +129,22 @@ TEST_CASE("sound card row: offers only what will sound, never Custom") {
                                    "off"});
 }
 
+TEST_CASE("sound card row: the probe runs on the row's first use, once") {
+    Bind b;
+    int probes = 0;
+    b.probe_sound = [&probes] {
+        ++probes;
+        SoundCardAvail a;
+        a.gm = true;
+        return a;
+    };
+    CHECK(probes == 0);
+    CHECK(b.allowed_values(card_row()) ==
+          std::vector<std::string>{"auto", "sb", "adlib", "gm", "off"});
+    b.allowed_values(card_row());
+    CHECK(probes == 1);
+}
+
 // ── The Upscaler's "Runs" row ───────────────────────────────────────────────
 
 TEST_CASE("upscaler row: Runs shows what the staged profile and scale execute") {

@@ -150,8 +150,12 @@ case "${1:-}" in
         exit ${SKIP}
     fi
     # -U0: clang-tidy-diff.py needs zero context or it attributes untouched
-    # lines to the change.  -p1 strips git's a//b/ prefix.
-    PATCH=$(git diff -U0 "${BASE}...HEAD" -- 'src/*.cpp' 'src/**/*.cpp')
+    # lines to the change.  -p1 strips git's a//b/ prefix.  From the merge
+    # base to the WORKING TREE, not to HEAD: a gate run before the commit
+    # otherwise saw nothing changed and passed (De-dither, 2026-11-25).  CI's
+    # tree is clean, so there it is the same as BASE...HEAD.
+    MB=$(git merge-base "${BASE}" HEAD)
+    PATCH=$(git diff -U0 "${MB}" -- 'src/*.cpp' 'src/**/*.cpp')
     if [ -z "${PATCH}" ]; then
         echo "check_tidy: OK — no C++ sources changed vs ${BASE}"
         exit 0
@@ -258,7 +262,7 @@ case "${1:-}" in
         echo "  Use --all for a full sweep, or set OLDUVAI_TIDY_BASE to a real ref."
         exit 1
     fi
-    FILES=$(git diff --name-only --diff-filter=ACM "${BASE}"...HEAD -- 'src/*.cpp' 'src/**/*.cpp')
+    FILES=$(git diff --name-only --diff-filter=ACM "$(git merge-base "${BASE}" HEAD)" -- 'src/*.cpp' 'src/**/*.cpp')
     LABEL="changed vs ${BASE}"
     ;;
 esac

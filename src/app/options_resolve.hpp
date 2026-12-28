@@ -50,6 +50,9 @@ struct PlaySettings : presentation::PlayConfig {
         bool hd_font = false;
         bool banner_fx = false;
         bool output_filter = false;
+        bool dedither = false;
+        bool colour = false;
+        bool margin_enemies = false;
     } cli;
 
     // Outputs of merge_config().
@@ -64,6 +67,9 @@ struct PlaySettings : presentation::PlayConfig {
 // cli.* guards for flagged keys, sentinels for audio/tuning keys,
 // unconditional for the pad mapping.
 void merge_config(PlaySettings& s, const Config& merged);
+
+// Every play.json key the merge reads, in table order.
+std::vector<std::string> config_keys();
 
 // Fold one profile pin through its CLI guard.  False for an unknown key (a
 // test checks every pin of every profile is adoptable).

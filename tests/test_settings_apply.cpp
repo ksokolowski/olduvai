@@ -23,7 +23,8 @@ using namespace olduvai::presentation;
 
 int main() {
     // Baseline: enhanced session at smooth/scale 2 (hd_scale 2), MT-32 audio.
-    const DisplaySettings cur{/*enhanced=*/true, "smooth", 2, "mt32-builtin", "opl"};
+    const DisplaySettings cur{/*enhanced=*/true, "smooth", 2, "mt32-builtin", "opl",
+                              "strict", "original"};
 
     // Volumes + fullscreen are always live.
     REQUIRE(classify_change("music_volume", "50", cur) == ApplyTier::Live);
@@ -45,6 +46,15 @@ int main() {
     // render_scale change while enhanced (hd_scale 2 -> 4) → reinit.
     REQUIRE(classify_change("render_scale", "4", cur) == ApplyTier::Reinit);
 
+    // De-dither changes every upscaled picture → reinit (no kept one stays).
+    REQUIRE(classify_change("dedither", "loose", cur) == ApplyTier::Reinit);
+    REQUIRE(classify_change("dedither", "strict", cur) == ApplyTier::PersistOnly);
+    // So does the colour look.
+    REQUIRE(classify_change("colour", "vivid", cur) == ApplyTier::Reinit);
+    REQUIRE(classify_change("colour", "original", cur) == ApplyTier::PersistOnly);
+    // Margin enemies: written through, read at the next screen bind.
+    REQUIRE(classify_change("margin_enemies", "live", cur) == ApplyTier::Live);
+
     // Audio device / backend change → reinit (audio rebuild).
     REQUIRE(classify_change("music_device", "gm-builtin", cur) == ApplyTier::Reinit);
     REQUIRE(classify_change("sfx_backend", "sb-dac", cur) == ApplyTier::Reinit);
@@ -55,9 +65,11 @@ int main() {
 
     // Non-enhanced session: hd_scale is always 1, so render_scale / hd_profile
     // never alter the live window → PersistOnly.
-    const DisplaySettings dos{/*enhanced=*/false, "native", 2, "opl", "opl"};
+    const DisplaySettings dos{/*enhanced=*/false, "native", 2, "opl", "opl", "strict", "original"};
     REQUIRE(classify_change("render_scale", "4", dos) == ApplyTier::PersistOnly);
     REQUIRE(classify_change("hd_profile", "smooth", dos) == ApplyTier::PersistOnly);
+    REQUIRE(classify_change("dedither", "off", dos) == ApplyTier::PersistOnly);
+    REQUIRE(classify_change("colour", "vivid", dos) == ApplyTier::PersistOnly);
 
     // hd_scale_for spot checks.
     REQUIRE(hd_scale_for(true, "smooth", 2) == 2);
@@ -190,7 +202,7 @@ int main() {
     // ── classify_change_in_set: the Style preset's keys cross the
     // classic<->HD boundary TOGETHER even when no single key does (the
     // fresh-classic first-run scenario: enhanced=false + native profile).
-    const DisplaySettings fresh{false, "native", 2, "auto", "auto"};
+    const DisplaySettings fresh{false, "native", 2, "auto", "auto", "strict", "original"};
     const std::vector<std::pair<std::string, std::string>> hd_set = {
         {"enhanced", "true"}, {"hd_profile", "omniscale"},
         {"render_scale", "4"}};
@@ -224,7 +236,8 @@ int main() {
     //
     // This comment used to say "the mem/cur field shape is enough — the
     // template only touches those two members", and that stopped being true
-    // on 2026-09-07 when the widescreen Aspect gate added aspect_at_entry.
+    // on 2026-09-07 when the widescreen Aspect gate added a field (now
+    // aspect_shape).
     // seed_settings_mem is a TEMPLATE with a duck-typed contract, so the
     // requirement is invisible until something instantiates it with a type
     // that does not satisfy it — which is this fake, and which is why the
@@ -233,7 +246,7 @@ int main() {
         struct FakeBind {
             std::map<std::string, std::string> mem;
             DisplaySettings cur;
-            std::string aspect_at_entry;
+            std::string aspect_shape;
         };
 
         // Empty-string runtime values read as their display defaults.

@@ -260,17 +260,8 @@ void FramePresenter::present_paused(const Menu& menu,
         prt.advance_state = false;
         compose_frame(prt, *state, *render, /*draw_player=*/true);
     }
-    // Widescreen: wrap the frozen centre with the live frame's margins, gated
-    // on present_path() so the paused frame is never wider than the live one.
-    FrameBuffer wide_pf;
-    const bool wide = wsp->present_path() && wsp->native_w() > 320;
-    if (wide) {
-        std::vector<std::uint8_t> wbuf;
-        wsp->wrap_wide_for(pf, /*is_present=*/true, wbuf);
-        wide_pf = FrameBuffer{wsp->native_w(), 200};
-        if (wbuf.size() == wide_pf.px.size()) wide_pf.px = std::move(wbuf);
-    }
-    FrameBuffer& menu_fb = wide ? wide_pf : pf;
+    // Widescreen: the frozen centre wrapped with the live frame's margins.
+    FrameBuffer menu_fb = wsp->wide_frame_for(pf);
     const bool bitmap_text = !surface->use_hd_text();
     if (confirm.is_open()) {
         // The confirm dialog replaces the menu while open.

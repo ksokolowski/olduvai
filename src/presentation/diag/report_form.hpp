@@ -55,6 +55,9 @@ public:
         std::function<void(FrameBuffer&)> compose;
         // Present a native form frame.
         std::function<void(FrameBuffer&)> show;
+        // The frame the form draws on: the native one, or (widescreen) it
+        // wrapped with the live margins.  Empty: the native frame.
+        std::function<FrameBuffer(const FrameBuffer&)> widen;
         // Write the report: the clean frozen scene (the first compose after
         // open) and the form's fields.
         std::function<void(const FrameBuffer&, const BugAnnotations&)> write;

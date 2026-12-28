@@ -117,6 +117,7 @@ private:
         // Every pipeline key is Reinit here, even ones Live on the surface.
         h.classify = [this](const std::string& k, const std::string& v) {
             if (k == "hd_profile" || k == "render_scale" || k == "enhanced" ||
+                k == "dedither" || k == "colour" ||
                 k == "music_device" || k == "sfx_backend" || k == "aspect")
                 return ApplyTier::Reinit;
             return classify_staged(bind_, session_, k, v);

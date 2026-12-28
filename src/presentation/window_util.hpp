@@ -100,8 +100,9 @@ struct WindowSpec {
     bool software = false;   // SDL_RENDERER_SOFTWARE (--display-mode cpu)
     bool vsync = false;      // PRESENTVSYNC; off: the engine paces itself
     std::string aspect = "keep";
-    // > 0: a forced window size (--window, e.g. 1680x720 for ultrawide);
-    // 0: the integer-scaled default.
+    // > 0: a forced window size in output pixels (--window, e.g. 1680x720
+    // for ultrawide), half that in points on a 2x screen; 0: the
+    // integer-scaled default.
     int win_w = 0;
     int win_h = 0;
 };

@@ -38,7 +38,7 @@
 # Regenerate after an intentional change:
 #   OLDUVAI_FORCE_WIN=40 OLDUVAI_REAL_SHOT=1 OLDUVAI_WS_FORCE_MARGIN=48 \
 #   SDL_VIDEODRIVER=dummy ./build/release/olduvai --play --level 6 \
-#       --game-dir <dir> --enhanced --hd-profile mmpx --aspect widescreen \
+#       --game-dir <dir> --enhanced --hd-profile mmpx --dedither off --colour original --aspect widescreen \
 #       --window 896x400 \
 #       --play-shot <out> --play-shot-frame 60
 #
@@ -80,7 +80,7 @@ SHOT="$(mktemp /tmp/boss_l6_victory.XXXXXX).png"
 
 XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_FORCE_WIN=40 OLDUVAI_REAL_SHOT=1 \
     OLDUVAI_WS_FORCE_MARGIN=48 timeout 180 "${BINARY}" --play --level 6 \
-    --game-dir "${GAME_DIR}" --enhanced --hd-profile mmpx --aspect widescreen \
+    --game-dir "${GAME_DIR}" --enhanced --hd-profile mmpx --dedither off --colour original --aspect widescreen \
     --window 896x400 \
     --play-shot "${SHOT}" --play-shot-frame 60 >"${ERR}" 2>&1
 rm -rf "${CFG_DIR}"

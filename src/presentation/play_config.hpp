@@ -22,6 +22,16 @@ struct PlayConfig {
     // nearest | sharp (sharp bilinear): a window that is not a whole
     // multiple of the picture (render/output_filter.hpp).
     std::string output_filter = "nearest";
+    // off | strict | loose: Enhanced turns the art's dither into tones before
+    // it is upscaled (enhance/dedither.hpp).  Classic never upscales.
+    std::string dedither = "strict";
+    // vivid | original: Enhanced draws the art with more saturation and
+    // contrast (enhance/colour_look.hpp).  Classic never upscales.
+    std::string colour = "vivid";
+    // still | walk | live: the neighbours' monsters in the widescreen margins
+    // stand, walk, or walk and carry on into play on a side entry
+    // (presentation/level/margin_mode.hpp).
+    std::string margin_enemies = "walk";
     // auto | mt32-builtin | gm-builtin | opl | none | host-midi (mt32 alias)
     // | gm-host (host MIDI with GM translation, e.g. Windows GS synth)
     std::string music_device = "auto";
@@ -63,5 +73,12 @@ struct PlayConfig {
     // decides what the Options menu's Classic/Enhanced preset applies.
     std::string profile_family = "desktop";
 };
+
+// The engine defaults, for code that reads a setting nobody set ("" in a
+// seed, a value that does not parse): one place to change a default.
+inline const PlayConfig& play_defaults() {
+    static const PlayConfig d{};
+    return d;
+}
 
 }  // namespace olduvai::presentation

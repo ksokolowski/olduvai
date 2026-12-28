@@ -58,7 +58,7 @@ CFG_DIR="$(mktemp -d /tmp/olduvai_cfg.XXXXXX)"
 XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_WS_FORCE_MARGIN=64 \
     OLDUVAI_BOSS_PAUSE_SHOT="${SHOT}" OLDUVAI_BOSS_PAUSE_MIDINTERP=1 timeout 90 \
     "${BINARY}" --play --level 2 --render-scale 2 --window 896x400 \
-    --enhanced --hd-profile mmpx --aspect widescreen \
+    --enhanced --hd-profile mmpx --dedither off --colour original --aspect widescreen \
     --game-dir "${GAME_DIR}" >"${ERR}" 2>&1
 rm -rf "${CFG_DIR}"
 

@@ -37,6 +37,8 @@ struct GameOptions : PlayConfig {
     bool unthrottled = false;
     std::string trace;        // out.jsonl — frame-state trace
     std::string record_inputs;  // out.jsonl — record live inputs (replay schema)
+    // --margin-enemies was on the command line: a replay or trace honours it.
+    bool margin_enemies_from_cli = false;
     bool cheats = false;      // --cheats: number keys 1-6 grant power-ups (test aid)
     bool god = false;         // --god: 99 lives, 999 energy, no death (debug).
     // Debug overlays (render aids, not reference-parity); off = untouched

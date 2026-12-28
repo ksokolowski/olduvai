@@ -13,9 +13,12 @@
 
 #include <SDL.h>
 
+#include "enhance/colour_look.hpp"       // set_colour_look
+#include "enhance/dedither.hpp"          // set_dedither
 #include "prepare/game_files.hpp"        // load_game_executable
 #include "presentation/audio/audio.hpp"  // SdlAudio (make_unique)
 #include "presentation/pacing.hpp"                  // set_unthrottled
+#include "presentation/play_config.hpp"             // play_defaults
 #include "presentation/render/smooth_config.hpp"   // smooth_present_config
 #include "prepare/game_archives.hpp"
 #include "presentation/boss_app.hpp"
@@ -35,6 +38,20 @@ namespace olduvai::presentation {
 
 namespace {
 
+// The process-wide pass before upscaling (de-dither, colour look), from the
+// validated settings.
+void set_upscale_prepass(const std::string& dedither, const std::string& colour) {
+    const PlayConfig& d = play_defaults();
+    enhance::Dedither mode{};
+    if (!enhance::parse_dedither(dedither, mode))
+        enhance::parse_dedither(d.dedither, mode);
+    enhance::set_dedither(mode);
+    enhance::ColourLook look{};
+    if (!enhance::parse_colour_look(colour, look))
+        enhance::parse_colour_look(d.colour, look);
+    enhance::set_colour_look(look);
+}
+
 // The sequencer's next move after a level.
 struct SeqStep {
     enum Kind { kNext, kGoto, kStop } kind = kNext;
@@ -45,7 +62,7 @@ struct SeqStep {
     static SeqStep next() { return {}; }
     static SeqStep go(int d) { return {kGoto, d, false, false, 0}; }
     static SeqStep stop(int rc = 0) { return {kStop, 0, false, false, rc}; }
-    static SeqStep game_over_(int rc = 0) { return {kStop, 0, true, false, rc}; }
+    static SeqStep game_over_() { return {kStop, 0, true, false, 0}; }
     static SeqStep quit() { return {kStop, 0, false, true, 0}; }
 };
 
@@ -60,11 +77,16 @@ public:
           single_(opts.frames > 0 || !opts.screenshot.empty()) {
         // Process-wide from here; the Video menu's preview changes it.
         set_output_filter(opts.output_filter);
+        set_upscale_prepass(opts.dedither, opts.colour);
         set_unthrottled(opts.unthrottled);
         if (opts.unthrottled)
             std::fprintf(stderr, "timedemo: unthrottled replay\n");
     }
-    ~GameSession() = default;
+    // An exception out of run() leaves the window open: close it, so a page
+    // saying why can open its own (kmsdrm has room for one).
+    ~GameSession() {
+        if (sw_.win != nullptr) close();
+    }
     GameSession(const GameSession&) = delete;
     GameSession& operator=(const GameSession&) = delete;
 
@@ -94,14 +116,19 @@ public:
             carry_ = CarriedState{};
             display_ = 0;
         }
-        release_output_filter(sw_.ren);
-        SDL_DestroyRenderer(sw_.ren);
-        SDL_DestroyWindow(sw_.win);
-        SDL_Quit();
+        close();
         return rc;
     }
 
 private:
+    void close() {
+        release_output_filter(sw_.ren);
+        SDL_DestroyRenderer(sw_.ren);
+        SDL_DestroyWindow(sw_.win);
+        sw_ = {};
+        SDL_Quit();
+    }
+
     // SDL, the gamepad, the EXE tables, the audio device and the window.
     bool open() {
         if (!init_sdl_video()) return false;
@@ -210,6 +237,9 @@ private:
             hd_scale_for(rt_.enhanced, c.hd_profile, c.render_scale);
         rt_.render_scale = c.render_scale;
         rt_.hd_profile = c.hd_profile;
+        rt_.dedither = c.dedither;
+        rt_.colour = c.colour;
+        set_upscale_prepass(rt_.dedither, rt_.colour);   // the rebuilt display upscales anew
         bool aspect_changed = false;
         if (aspect != nullptr) {
             aspect_changed = *aspect != rt_.aspect;
@@ -340,8 +370,8 @@ private:
                 return SeqStep::go(warp_display);
             case LevelOutcome::kQuitProgram:
                 return SeqStep::quit();             // Pause -> Exit Game
-            case LevelOutcome::kGameOver:
-                return SeqStep::game_over_(1);
+            case LevelOutcome::kGameOver:   // exit 0, as a boss death: 1 is an error
+                return SeqStep::game_over_();
             case LevelOutcome::kQuit:
                 return SeqStep::stop(0);
         }

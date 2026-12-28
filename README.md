@@ -23,7 +23,7 @@ the rest.  No game data ships here, and CI makes sure it stays that way
 
 ## Status
 
-**Release candidate: 0.9.12.**  The whole game plays, on the desktop and on
+**Release candidate: 0.9.13.**  The whole game plays, on the desktop and on
 handhelds: seven levels, three boss fights, caves, secret rooms, the balloon
 flights and the ending.  No known bugs.  Every frame is checked against an
 independent reference implementation, in lockstep, with zero tolerance.

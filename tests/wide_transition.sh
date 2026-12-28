@@ -69,7 +69,7 @@ run_scenario() {
     CFG_DIR="$(mktemp -d /tmp/olduvai_cfg.XXXXXX)"
     XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_WS_FORCE_MARGIN=64 \
         OLDUVAI_WIDE_TRANSITION_DUMP="${OUT_DIR}" timeout 120 \
-        "${BINARY}" --play --level 1 --enhanced --hd-profile mmpx \
+        "${BINARY}" --play --level 1 --enhanced --hd-profile mmpx --dedither off --colour original \
         --render-scale 2 --aspect widescreen --window 896x400 \
         --transitions classic \
         --replay "${FIX}/${REPLAY}.jsonl" --play-frames "${FRAMES}" \

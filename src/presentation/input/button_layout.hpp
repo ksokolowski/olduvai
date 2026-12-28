@@ -231,7 +231,9 @@ inline std::vector<std::string> bindable_buttons() {
 }
 
 // Which letters a pad prints on its four face buttons.
-enum class PadFamily { kXbox, kNintendo, kPlayStation };
+// kGeneric: a pad SDL does not name, on a desktop: Xbox letters, neutral
+// shoulder and menu-button names.
+enum class PadFamily { kXbox, kNintendo, kPlayStation, kGeneric };
 
 // A button name a binding row can hold.
 inline bool is_pad_button(const std::string& name) {
@@ -265,14 +267,23 @@ inline std::string pad_button_label(const std::string& button, PadFamily f) {
         const char* printed = f == PadFamily::kNintendo ? face.nintendo : face.xbox;
         return std::string(printed) + " - " + face.position;
     }
-    if (button == "leftshoulder") return "L1";
-    if (button == "rightshoulder") return "R1";
-    if (button == "lefttrigger") return "L2";
-    if (button == "righttrigger") return "R2";
-    if (button == "leftstick") return "L3";
-    if (button == "rightstick") return "R3";
-    if (button == "back") return "Select";
-    if (button == "start") return "Start";
+    // The rest: an Xbox pad prints LB / RB / LT / RT (its View and Menu
+    // buttons carry icons: Back and Start, as on the 360).  The others print
+    // L1 / R1 / Select / Start (a PlayStation's select button differs by
+    // model: Select, Share, Create).
+    struct Other {
+        const char* name;
+        const char* xbox;
+        const char* other;
+    };
+    static constexpr Other kOthers[] = {
+        {"leftshoulder", "LB", "L1"},  {"rightshoulder", "RB", "R1"},
+        {"lefttrigger", "LT", "L2"},   {"righttrigger", "RT", "R2"},
+        {"leftstick", "LS", "L3"},     {"rightstick", "RS", "R3"},
+        {"back", "Back", "Select"},    {"start", "Start", "Start"},
+    };
+    for (const Other& o : kOthers)
+        if (button == o.name) return f == PadFamily::kXbox ? o.xbox : o.other;
     return button;
 }
 

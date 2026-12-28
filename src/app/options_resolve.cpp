@@ -59,6 +59,10 @@ const Key kKeys[] = {
     {"aspect",       &PS::aspect,       Guard::kCli, &PS::Cli::aspect, nullptr},
     {"output_filter", &PS::output_filter, Guard::kCli, &PS::Cli::output_filter,
                      nullptr},
+    {"dedither",     &PS::dedither,     Guard::kCli, &PS::Cli::dedither, nullptr},
+    {"colour",       &PS::colour,       Guard::kCli, &PS::Cli::colour, nullptr},
+    {"margin_enemies", &PS::margin_enemies, Guard::kCli, &PS::Cli::margin_enemies,
+                     nullptr},
     // Empty means nobody has said; the flag and the config both fill it.
     {"mt32_model",   &PS::mt32_model,   Guard::kFilled, nullptr, nullptr},
     {"rom_dir",      &PS::rom_dir,      Guard::kFilled, nullptr, nullptr},
@@ -88,6 +92,16 @@ const Key kKeys[] = {
     // it).
     {"bug_report_dir", &PS::bug_report_dir, Guard::kEmptyValue, nullptr, nullptr},
 };
+
+}  // namespace
+
+std::vector<std::string> config_keys() {
+    std::vector<std::string> names;
+    for (const auto& k : kKeys) names.emplace_back(k.name);
+    return names;
+}
+
+namespace {
 
 const Key* find_key(const std::string& name) {
     for (const auto& k : kKeys)

@@ -41,7 +41,8 @@ shot() {  # shot <name> <frame> <mode flags>
         --window 896x400 --play-shot "${WORK}/$1.png" \
         --play-shot-frame "$2" >"${ERR}" 2>&1
 }
-ENH="--enhanced --hd-profile mmpx --render-scale 2 --aspect widescreen"
+# The bunch is counted by its palette colour: the game's, not Vivid's.
+ENH="--enhanced --hd-profile mmpx --render-scale 2 --aspect widescreen --colour original"
 CLASSIC="--profile dos --render-scale 1"
 shot rising 44 "${ENH}"       # mid-rise, a couple of ticks after the fly-in
 shot gone    70 "${ENH}"      # long off the top

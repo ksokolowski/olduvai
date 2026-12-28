@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "config.hpp"                  // Config, load/save_config_file, config_path
 #include "enhance/upscale.hpp"         // is_supported_hd_profile, supported_hd_profiles
@@ -67,31 +68,80 @@ bool parse_enhance_list(PlaySettings& ps, BuildOutcome& oc) {
     return true;
 }
 
-// The tuning flags, rejected on a typo (as the reference does).  An empty
-// --hd-profile means omniscale; an unknown one lists the supported set.
+// A choice setting: its flag, its play.json key, the field and the flag's
+// CLI mark, and the values it takes.
+struct Choice {
+    const char* flag;
+    const char* key;
+    std::string PlaySettings::* field;
+    bool PlaySettings::Cli::* cli;
+    std::vector<const char*> values;
+};
+
+const std::vector<Choice>& choices() {
+    using PS = PlaySettings;
+    static const std::vector<Choice> kChoices = {
+        {"--display-mode", "display_mode", &PS::display_mode,
+         &PS::Cli::display_mode, {"gpu", "cpu"}},
+        {"--transitions", "transitions", &PS::transitions,
+         &PS::Cli::transitions, {"smooth", "classic"}},
+        {"--aspect", "aspect", &PS::aspect, &PS::Cli::aspect,
+         {"keep", "4:3", "stretch", "widescreen"}},
+        {"--output-filter", "output_filter", &PS::output_filter,
+         &PS::Cli::output_filter, {"nearest", "sharp"}},
+        {"--margin-enemies", "margin_enemies", &PS::margin_enemies,
+         &PS::Cli::margin_enemies, {"still", "walk", "live"}},
+        {"--dedither", "dedither", &PS::dedither, &PS::Cli::dedither,
+         {"off", "strict", "loose"}},
+        {"--colour", "colour", &PS::colour, &PS::Cli::colour,
+         {"original", "vivid"}},
+        {"--hd-font", "hd_font", &PS::hd_font, &PS::Cli::hd_font,
+         {"freckle", "noto"}},
+        // The shader would silently fall back to caveman otherwise.
+        {"--banner-fx", "banner_fx", &PS::banner_fx, &PS::Cli::banner_fx,
+         {"caveman", "fire", "rainbow", "gold", "pulse"}},
+    };
+    return kChoices;
+}
+
+// "'a', 'b' or 'c'".
+std::string listed(const std::vector<const char*>& values) {
+    std::string out;
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (i > 0) out += i + 1 == values.size() ? " or " : ", ";
+        out += std::string("'") + values[i] + "'";
+    }
+    return out;
+}
+
+// A value no build takes: fatal from the command line, as the reference
+// is; from play.json a warning that keeps the default, so a file a newer
+// build wrote, or a typo, never stops the game.
+bool reject(PlaySettings& ps, BuildOutcome& oc, bool from_cli,
+            const std::string& flag, const std::string& key,
+            const std::string& what, const std::string& fallback,
+            std::string PlaySettings::* field) {
+    if (from_cli) return fail(oc, "olduvai: " + flag + " " + what + "\n");
+    oc.warnings.push_back("olduvai: play.json " + key + " " + what +
+                          "; using '" + fallback + "'\n");
+    ps.*field = fallback;
+    return true;
+}
+
+// The tuning settings.  An empty hd_profile means omniscale; an unknown one
+// lists the supported set.
 bool validate_choices(PlaySettings& ps, BuildOutcome& oc) {
-    if (!one_of(ps.display_mode, {"gpu", "cpu"}))
-        return fail(oc, "olduvai: --display-mode must be 'gpu' or 'cpu' (got '" +
-                            ps.display_mode + "')\n");
-    if (!one_of(ps.transitions, {"smooth", "classic"}))
-        return fail(oc,
-                    "olduvai: --transitions must be 'smooth' or 'classic' "
-                    "(got '" + ps.transitions + "')\n");
-    if (!one_of(ps.aspect, {"keep", "4:3", "stretch", "widescreen"}))
-        return fail(oc,
-                    "olduvai: --aspect must be 'keep', '4:3', 'stretch', or "
-                    "'widescreen' (got '" + ps.aspect + "')\n");
-    if (!one_of(ps.output_filter, {"nearest", "sharp"}))
-        return fail(oc, "olduvai: --output-filter must be 'nearest' or "
-                        "'sharp' (got '" + ps.output_filter + "')\n");
-    if (!one_of(ps.hd_font, {"freckle", "noto"}))
-        return fail(oc, "olduvai: --hd-font must be 'freckle' or 'noto' (got '" +
-                            ps.hd_font + "')\n");
-    // The shader would silently fall back to caveman otherwise.
-    if (!one_of(ps.banner_fx, {"caveman", "fire", "rainbow", "gold", "pulse"}))
-        return fail(oc,
-                    "olduvai: --banner-fx must be caveman|fire|rainbow|gold|"
-                    "pulse (got '" + ps.banner_fx + "')\n");
+    const PlaySettings defaults;
+    for (const Choice& c : choices()) {
+        const std::string& v = ps.*c.field;
+        if (std::any_of(c.values.begin(), c.values.end(),
+                        [&v](const char* n) { return v == n; }))
+            continue;
+        if (!reject(ps, oc, ps.cli.*c.cli, c.flag, c.key,
+                    "must be " + listed(c.values) + " (got '" + v + "')",
+                    defaults.*c.field, c.field))
+            return false;
+    }
     ps.hd_profile = olduvai::enhance::canonical_hd_profile(ps.hd_profile);
     if (ps.hd_profile.empty()) {
         ps.hd_profile = "omniscale";
@@ -99,9 +149,10 @@ bool validate_choices(PlaySettings& ps, BuildOutcome& oc) {
         std::string list;
         for (const auto& p : olduvai::enhance::supported_hd_profiles())
             list += (list.empty() ? "" : ", ") + p;
-        return fail(oc, "olduvai: --hd-profile '" + ps.hd_profile +
-                            "' is not supported.  Supported profiles: " +
-                            list + ".\n");
+        return reject(ps, oc, ps.cli.hd, "--hd-profile", "hd_profile",
+                      "'" + ps.hd_profile + "' is not supported.  Supported "
+                      "profiles: " + list + ".",
+                      "omniscale", &PlaySettings::hd_profile);
     }
     return true;
 }
@@ -208,6 +259,7 @@ BuildOutcome build_game_options(const CliArgs& args, PlaySettings& ps,
     go.cheats = args.play_cheats;
     go.god = args.play_god;
     go.debug_collision = args.play_debug_collision;
+    go.margin_enemies_from_cli = ps.cli.margin_enemies;
     go.debug_entities = args.play_debug_entities;
     go.debug_perf = args.play_debug_perf;
     go.frames = args.play_frames;

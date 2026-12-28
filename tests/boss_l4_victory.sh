@@ -41,7 +41,7 @@
 # Regenerate after an intentional change:
 #   OLDUVAI_FORCE_L4_RIDEOFF=40 OLDUVAI_REAL_SHOT=1 OLDUVAI_WS_FORCE_MARGIN=48 \
 #   SDL_VIDEODRIVER=dummy ./build/release/olduvai --play --level 4 \
-#       --game-dir <dir> --enhanced --hd-profile mmpx --render-scale 2 \
+#       --game-dir <dir> --enhanced --hd-profile mmpx --dedither off --colour original --render-scale 2 \
 #       --aspect widescreen --window 896x400 --play-shot <out> --play-shot-frame 55
 #
 # GOLDEN RE-BLESSED 2026-09-07 — the old hash pinned a DEFECT, not a frame.
@@ -82,7 +82,7 @@ SHOT="$(mktemp /tmp/boss_l4_victory.XXXXXX).png"
 
 XDG_CONFIG_HOME="${CFG_DIR}" OLDUVAI_FORCE_L4_RIDEOFF=40 OLDUVAI_REAL_SHOT=1 \
     OLDUVAI_WS_FORCE_MARGIN=48 timeout 180 "${BINARY}" --play --level 4 \
-    --game-dir "${GAME_DIR}" --enhanced --hd-profile mmpx --render-scale 2 \
+    --game-dir "${GAME_DIR}" --enhanced --hd-profile mmpx --dedither off --colour original --render-scale 2 \
     --aspect widescreen --window 896x400 \
     --play-shot "${SHOT}" --play-shot-frame 55 >"${ERR}" 2>&1
 rm -rf "${CFG_DIR}"

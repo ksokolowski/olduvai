@@ -9,9 +9,15 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 namespace olduvai::formats {
+
+class VocError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 struct VocAudio {
     int sample_rate = 0;

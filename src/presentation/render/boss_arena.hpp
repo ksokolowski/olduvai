@@ -156,9 +156,19 @@ public:
     // Route a fight present: wide, the L4 ride-off through the overflow
     // compose, or the 320 path.
     void present_any(bool draw_lives = true, bool do_present = true);
-    // A native 320x200 frame, upscaled and pillarboxed inside the margins, and
-    // presented (the F5 form over the frozen fight).
+    // A native frame presented (the F5 form over the frozen fight): a wide
+    // one (frozen_wide_native) fills the canvas, a 320x200 one is upscaled
+    // and pillarboxed inside the margins.
     void show_native(const FrameBuffer& f);
+    // The frozen fight as one wide native frame, `render_sprites` at origin
+    // M, for a menu or form to draw over; `center` when widescreen is off or
+    // a resize dropped it.
+    FrameBuffer frozen_wide_native(
+        const FrameBuffer& center,
+        const std::function<void(RenderTarget&)>& render_sprites);
+    // frozen_wide_native as the F5 form's widen step.
+    std::function<FrameBuffer(const FrameBuffer&)> form_widen(
+        std::function<void(RenderTarget&)> render_sprites);
     // --play-shot: the fight frame to `path`.  real_output: the window's own
     // output (logical scaling and bars); otherwise the frame at its true size.
     void capture_shot(const std::string& path, bool real_output);

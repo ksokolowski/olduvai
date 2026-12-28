@@ -9,9 +9,10 @@
 # gameplay frame after Apply.  Measured against a fresh run, not a constant,
 # so it holds on any host.
 #
-# Walks through Widescreen and out again, which restored the level's ENTRY
-# aspect (its logical size was computed once, at level entry).  Classic has
-# no Widescreen value; its walk is the plain one.  Classic from Stretch runs
+# Walks through Widescreen (its own row, five below Aspect) and out again on
+# the Aspect row, which restored the level's ENTRY aspect (its logical size
+# was computed once, at level entry).  Classic cannot turn Widescreen on; its
+# walk is the plain one.  Classic from Stretch runs
 # at a window the picture does not divide evenly, where whole-number scaling
 # shows: it was set only at a start with a logical size.
 #
@@ -37,6 +38,9 @@ WORK="$(mktemp -d /tmp/olduvai_aspect_live.XXXXXX)"
 
 # Pause -> Options -> Video, cursor on Aspect.
 VIDEO="esc down down down enter down down enter down"
+# Widescreen on, from the Aspect row and back to it.
+WIDE_ON="down down down down down right"
+UP_TO_ASPECT="up up up up up"
 # After the change: shot the paused frame, Apply, resume, shot gameplay.
 AFTER="shot esc esc enter esc wait wait shot quit"
 
@@ -53,9 +57,9 @@ run() {
 }
 
 WIN=896x400
-run hd_keep_43   "${VIDEO} right right ${AFTER}" --profile hd --aspect keep
-run hd_43_keep   "${VIDEO} left left ${AFTER}"   --profile hd --aspect 4:3
-run hd_keep_wide "${VIDEO} right shot quit"      --profile hd --aspect keep
+run hd_keep_43   "${VIDEO} ${WIDE_ON} ${UP_TO_ASPECT} right right ${AFTER}" --profile hd --aspect keep
+run hd_43_keep   "${VIDEO} ${WIDE_ON} ${UP_TO_ASPECT} right ${AFTER}" --profile hd --aspect 4:3
+run hd_keep_wide "${VIDEO} ${WIDE_ON} shot quit" --profile hd --aspect keep
 run dos_keep_43  "${VIDEO} right ${AFTER}"       --profile dos --aspect keep
 run hd_43        "${VIDEO} ${AFTER}"             --profile hd --aspect 4:3
 run hd_keep      "${VIDEO} ${AFTER}"             --profile hd --aspect keep

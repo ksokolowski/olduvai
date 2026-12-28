@@ -15,8 +15,9 @@
 #                 <timeout> <game_dir> <binary>
 #
 # <input>/<golden> are basenames under tests/fixtures/.  Exit 77 = SKIP (no
-# game data / no binary), 1 = divergence or missing fixture, 0 = every frame
-# matches the golden.
+# game data / no binary), 1 = divergence, missing fixture or a run that did not
+# exit 0, 0 = every frame matches the golden.  A replay's exit code is 0 however
+# its level ends (complete, game over, frame cap): 1 means it stopped on an error.
 #
 # TRACE_GATE_FLAGS (env, word-split deliberately) carries extra CLI flags
 # through to the binary — e.g. the enhanced/mmpx stack golden_trace_l6_slam_hd
@@ -63,14 +64,21 @@ ACTUAL="$(mktemp "/tmp/${NAME}.XXXXXX")"
 
 # shellcheck disable=SC2086  # SS is deliberately word-split
 # shellcheck disable=SC2086  # TRACE_GATE_FLAGS likewise
+RC=0
 XDG_CONFIG_HOME="${CFG_DIR}" timeout "${TMO}" "${BINARY}" --play \
     --level "${LEVEL}" ${SS} ${TRACE_GATE_FLAGS-} \
     --replay "${SCRIPT}" --trace "${ACTUAL}" --play-frames "${FRAMES}" \
-    --game-dir "${GAME_DIR}" >/dev/null 2>&1
+    --game-dir "${GAME_DIR}" >/dev/null 2>&1 || RC=$?
 rm -rf "${CFG_DIR}"
 
 if [ ! -s "${ACTUAL}" ]; then
     echo "${NAME}: FAIL — no trace produced (scenario not reached?)"
+    rm -f "${ACTUAL}"
+    exit 1
+fi
+
+if [ "${RC}" -ne 0 ]; then
+    echo "${NAME}: FAIL — the run exited ${RC}, not 0."
     rm -f "${ACTUAL}"
     exit 1
 fi

@@ -148,7 +148,9 @@ void request_fireball_if_in_line(Entity& e, const MonsterCtx& c) {
 }
 
 // ── HEADING_PLAYER ──
-void tick_heading_player(Entity& e, const MonsterCtx& c) {
+// The walk.  `track_player` false is a margin stand-in's: no player tracking
+// and no fireball, everything else the same.
+void step_heading(Entity& e, const MonsterCtx& c, bool track_player) {
     const int px = c.px, py = c.py, frame = c.frame;
     const CollisionBitmap* collision = c.collision;
     const int l3a_phase_counter = c.l3a_phase_counter;
@@ -177,7 +179,7 @@ void tick_heading_player(Entity& e, const MonsterCtx& c) {
             const int rng = (frame * 7 + e.x * 13 + e.y) % 20;
             if (rng == 2 || rng == 12 || rng == 16) e.direction ^= 1;
             // Player tracking within Y window +10/-5.  // +0x0D37
-            if (py + 10 > e.y && py - 5 < e.y) {
+            if (track_player && py + 10 > e.y && py - 5 < e.y) {
                 e.direction = (e.x + 20 >= px) ? 1 : 0;
             }
         }
@@ -191,7 +193,11 @@ void tick_heading_player(Entity& e, const MonsterCtx& c) {
     set_heading_sprite(e, l3a_phase_counter);
     e.facing_left = (e.direction != 0);
 
-    request_fireball_if_in_line(e, c);
+    if (track_player) request_fireball_if_in_line(e, c);
+}
+
+void tick_heading_player(Entity& e, const MonsterCtx& c) {
+    step_heading(e, c, /*track_player=*/true);
 }
 
 // ── RUNNING_AWAY ──
@@ -277,9 +283,25 @@ bool tick_fish_arc(Entity& e, bool mark_visible) {
 
 }  // namespace
 
+bool at_player_level(int monster_y, int py) {
+    return py + 30 > monster_y && py - 15 < monster_y;
+}
+
+void stand_in_sprite(Entity& e, int l3a_phase_counter) {
+    set_heading_sprite(e, l3a_phase_counter);
+    e.facing_left = (e.direction != 0);
+}
+
+void walk_stand_in(Entity& e, int frame, const CollisionBitmap* collision,
+                   int l3a_phase_counter) {
+    const MonsterCtx c{-1000, -1000, frame, collision, l3a_phase_counter,
+                       false, false, e.probe_di, e.probe_si};
+    step_heading(e, c, /*track_player=*/false);
+}
+
 bool appear_if_player_level(Entity& e, int px, int py) {
     if (px <= 2) return false;
-    if (py + 30 <= e.y || py - 15 >= e.y) return false;
+    if (!at_player_level(e.y, py)) return false;
     e.state = static_cast<int>(MonsterState::Spawn);
     e.state_counter = 0;
     e.ko_counter = 0;
@@ -349,6 +371,18 @@ void update_rock(Entity& e) {
     e.visible = true;
 }
 
+bool is_l7_asleep(const Entity& e) {
+    return e.obj_type == core::ObjType::MonsterL7A &&
+           e.state == static_cast<int>(core::MonsterState::Reset);
+}
+
+void lay_l7_asleep(Entity& e) {
+    e.x = e.init_x;
+    e.y = e.init_y;
+    e.sprite = kSprMonsterL7ADormant;
+    e.visible = true;
+}
+
 void update_monster_l7_a(Entity& e, const EntityTick& t) {
     // TYPE 0x26: dormant until the player comes within 70 px of init_x;
     // afterwards the shared state machine runs.  // dispatcher +0x1ca5
@@ -358,12 +392,7 @@ void update_monster_l7_a(Entity& e, const EntityTick& t) {
         no_fireball.fireball_active = false;
         update_monster(e, no_fireball);
     }
-    if (e.state == 0) {  // dormant: static lava-bubble at the init position
-        e.x = e.init_x;
-        e.y = e.init_y;
-        e.sprite = kSprMonsterL7ADormant;
-        e.visible = true;
-    }
+    if (e.state == 0) lay_l7_asleep(e);   // dormant at the init position
 }
 
 void update_bird(Entity& e, int px) {

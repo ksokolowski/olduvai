@@ -8,16 +8,16 @@
 namespace olduvai::formats {
 
 VocFile parse_voc(const std::vector<std::uint8_t>& raw) {
-    if (raw.size() < 26) throw std::runtime_error("voc: file too small");
+    if (raw.size() < 26) throw VocError("voc: file too small");
     static const char kSig[] = "Creative Voice File";
     if (std::memcmp(raw.data(), kSig, sizeof(kSig) - 1) != 0) {
-        throw std::runtime_error("voc: bad signature");
+        throw VocError("voc: bad signature");
     }
     const std::size_t header_size = raw[20] | (raw[21] << 8);
     const unsigned version = raw[22] | (raw[23] << 8);
     const unsigned checksum = raw[24] | (raw[25] << 8);
     if (((~version + 0x1234) & 0xFFFF) != checksum) {
-        throw std::runtime_error("voc: checksum mismatch");
+        throw VocError("voc: checksum mismatch");
     }
     VocFile out;
     std::size_t pos = header_size;

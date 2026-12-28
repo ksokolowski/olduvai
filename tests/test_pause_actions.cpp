@@ -374,6 +374,52 @@ TEST_CASE("no live targets (boss): preview and revert only touch mem") {
     CHECK(bind.get("aspect") == "widescreen");
 }
 
+TEST_CASE("the Widescreen row is a view of aspect that returns to the shape") {
+    PauseBindings bind;
+    SettingsSession session;
+    bind.session = &session;
+    seed_hd(bind);
+    bind.mem["aspect"] = "4:3";
+    bind.aspect_shape = "4:3";
+    MenuItem aspect_row;
+    aspect_row.key = "aspect";
+    aspect_row.values = {"keep", "4:3", "stretch", "widescreen"};
+    MenuItem wide_row;
+    wide_row.key = "widescreen";
+    wide_row.values = {"off", "on", "enhanced_only"};
+
+    // Aspect never offers widescreen; the Widescreen row does, with HD on.
+    CHECK(bind.allowed_values(aspect_row) ==
+          std::vector<std::string>{"keep", "4:3", "stretch"});
+    CHECK(bind.get("widescreen") == "off");
+    CHECK(bind.allowed_values(wide_row) == std::vector<std::string>{"off", "on"});
+
+    bind.set("widescreen", "on");
+    CHECK(bind.get("aspect") == "widescreen");
+    CHECK(bind.get("widescreen") == "on");
+    bind.set("widescreen", "off");
+    CHECK(bind.get("aspect") == "4:3");   // the shape it left
+
+    // A shape picked on the Aspect row turns Widescreen off and is the one
+    // it returns to next time.
+    bind.set("widescreen", "on");
+    bind.set("aspect", "stretch");
+    CHECK(bind.get("widescreen") == "off");
+    bind.set("widescreen", "on");
+    bind.set("widescreen", "off");
+    CHECK(bind.get("aspect") == "stretch");
+    // Every change staged as aspect, never as widescreen.
+    for (const auto& ch : session.changes()) CHECK(ch.key == "aspect");
+
+    // Classic: nothing to turn on, unless it is held.
+    seed_classic(bind);
+    CHECK(bind.get("widescreen") == "enhanced_only");   // a label, not a pick
+    CHECK(bind.allowed_values(wide_row).empty());
+    bind.mem["aspect"] = "widescreen";
+    CHECK(bind.get("widescreen") == "on");
+    CHECK(bind.allowed_values(wide_row) == std::vector<std::string>{"off", "on"});
+}
+
 TEST_CASE("rebind: the adopted pipeline and baseline, live values kept") {
     PauseBindings bind;
     SettingsSession session;

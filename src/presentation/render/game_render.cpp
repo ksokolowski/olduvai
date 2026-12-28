@@ -124,50 +124,52 @@ static void draw_entity_composite(RenderTarget& t,
     }
 }
 
+void draw_entity(RenderTarget& t, const LevelRenderAssets& a, const Entity& e) {
+    const auto& spr_mat = a.entity_sprites;
+    const int spr_idx = e.sprite;
+    if (spr_idx < 0 || spr_idx >= static_cast<int>(spr_mat.size())) return;
+    // Base position: fx/fy on the HD smooth path, else the integer position.
+    // The per-type offsets below are integers added to it, so the sub-pixel
+    // part reaches the blit.
+    const float bx = t.use_float_pos ? e.fx : static_cast<float>(e.x);
+    const float by = t.use_float_pos ? e.fy : static_cast<float>(e.y);
+    float draw_x = bx, draw_y = by;
+    const int spr_h = spr_mat[static_cast<std::size_t>(spr_idx)].height;
+    const bool is_ko_frame =
+        e.probe_si > 0 && e.ko_spr > 0 &&
+        (spr_idx == e.ko_spr || spr_idx == e.ko_spr + 1);
+    if (e.draw_dy != 0) {
+        draw_y = by + fsel(t.use_float_pos, e.f_draw_dy,
+                           e.draw_dy);   // spider / snowman windup
+    } else if (is_ko_frame) {
+        draw_y = by + e.probe_si - spr_h;   // KO foot alignment
+        // KO arrow blink — only on the visible KO frame.
+        if (e.state == static_cast<int>(MonsterState::Ko) &&
+            e.ko_counter < 20 && spr_idx == e.ko_spr + 1 &&
+            kSprKoArrow < static_cast<int>(spr_mat.size())) {
+            blit_sprite(t, spr_mat[kSprKoArrow], a.palette,
+                        bx + (e.dat00 - 3), draw_y - 8);
+        }
+    }
+    if (e.obj_type == ObjType::HiddenFood && e.state == 1)
+        draw_x = bx + 40;
+    if (bottom_aligned(e.obj_type)) draw_y = by - spr_h;
+    const bool flip = is_ko_frame ? false : e.facing_left;
+
+    draw_entity_composite(t, a, e, spr_idx, draw_x, draw_y, flip);
+}
+
 void draw_entity_list(RenderTarget& t, systems::SystemsState& state,
                       const LevelRenderAssets& a) {
     // 3. Entities.
-    const auto& spr_mat = a.entity_sprites;
     for (const Entity& e : state.entities) {
         if (!e.active || !e.visible) continue;
         if (e.obj_type == ObjType::Platform) {
             draw_moving_platform(t, state, a, e);
             continue;
         }
-        const int spr_idx = e.sprite;
-        if (spr_idx < 0 || spr_idx >= static_cast<int>(spr_mat.size()))
-            continue;
-        // Base position: fx/fy on the HD smooth path, else the integer
-        // position.  The per-type offsets below are integers added to it, so
-        // the sub-pixel part reaches the blit.
-        const float bx = t.use_float_pos ? e.fx : static_cast<float>(e.x);
-        const float by = t.use_float_pos ? e.fy : static_cast<float>(e.y);
-        float draw_x = bx, draw_y = by;
-        const int spr_h = spr_mat[static_cast<std::size_t>(spr_idx)].height;
-        const bool is_ko_frame =
-            e.probe_si > 0 && e.ko_spr > 0 &&
-            (spr_idx == e.ko_spr || spr_idx == e.ko_spr + 1);
-        if (e.draw_dy != 0) {
-            draw_y = by + fsel(t.use_float_pos, e.f_draw_dy,
-                               e.draw_dy);   // spider / snowman windup
-        } else if (is_ko_frame) {
-            draw_y = by + e.probe_si - spr_h;   // KO foot alignment
-            // KO arrow blink — only on the visible KO frame.
-            if (e.state == static_cast<int>(MonsterState::Ko) &&
-                e.ko_counter < 20 && spr_idx == e.ko_spr + 1 &&
-                kSprKoArrow < static_cast<int>(spr_mat.size())) {
-                blit_sprite(t, spr_mat[kSprKoArrow], a.palette,
-                            bx + (e.dat00 - 3), draw_y - 8);
-            }
-        }
-        if (e.obj_type == ObjType::HiddenFood && e.state == 1)
-            draw_x = bx + 40;
-        if (bottom_aligned(e.obj_type)) draw_y = by - spr_h;
-        const bool flip = is_ko_frame ? false : e.facing_left;
-
-        draw_entity_composite(t, a, e, spr_idx, draw_x, draw_y, flip);
+        draw_entity(t, a, e);
     }
-
 }
 
 void draw_secret_spring(RenderTarget& t, systems::SystemsState& state,

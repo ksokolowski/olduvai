@@ -286,14 +286,49 @@ void bind_cave_screen(Loaded& g, int screen) {
     g.state.current_screen = screen;
 }
 
+// The surface screen's collision map, as bind_screen stamps it.
+void stamp_screen_collision(const Loaded& g, int screen,
+                            core::CollisionBitmap& out) {
+    const int level = g.config.internal_id;
+    const int tile_screen = resolve_tile_screen(level, screen);
+    out.clear();
+    if (level == 7 && screen >= 10 && screen <= 12) {
+        // L7 screens 10-12 floor (FUN_25b2_000c, screen gate at 0x0047-0x00ae):
+        // for si in {0..320 step 64} stamp DUR idx 29 (dx=0, dy=81, w=64) at
+        // (si, 79), a continuous floor at y=160 (the si=320 stamp clips to
+        // nothing, as Collision_SetPixel's x check at 0x00f3).  idx 31 has no
+        // segments.  The S9->10 warp is the only way in, and without this floor
+        // the player falls through the lava.
+        for (const int si : {0, 64, 128, 192, 256, 320}) {
+            if (29 < static_cast<int>(g.dur.tiles.size()))
+                out.stamp_tile(g.dur.tiles[29].segments, si, 79);
+        }
+    }
+    if (tile_screen >= 0 &&
+        tile_screen < static_cast<int>(g.tiles.screens.size())) {
+        for (const auto& tp : g.tiles.screens[static_cast<std::size_t>(
+                 tile_screen)].tiles) {
+            const int idx = resolve_sprite_idx(level, tp.sprite_idx);
+            if (idx < 0) continue;   // alias chain says skip (draw + collision)
+            if (idx < static_cast<int>(g.dur.tiles.size())) {
+                out.stamp_tile(
+                    g.dur.tiles[static_cast<std::size_t>(idx)].segments,
+                    tp.x, tp.y);
+            }
+        }
+    }
+}
+
 void bind_screen(Loaded& g, int screen) {
     if (screen >= 100 && g.state.secret_flag) {   // secret room
         bind_secret_screen(g, screen);
+        refresh_margin_walkers(g);   // no neighbours: the margins empty
         return;
     }
     g.render.bg_fill_index = -1;
     if (screen >= 100) {   // cave
         bind_cave_screen(g, screen);
+        refresh_margin_walkers(g);   // no neighbours: the margins empty
         return;
     }
     g.render.visual_background = g.config.visual_background;
@@ -323,37 +358,10 @@ void bind_screen(Loaded& g, int screen) {
         g.render.tile_sprites.insert(g.render.tile_sprites.end(),
                                      g.grot3.begin(), g.grot3.end());
     }
-    const int tile_screen = resolve_tile_screen(level, screen);
 
     // Collision stamping: bind path only (the peek must not touch the live
     // bitmap).
-    g.state.collision.clear();
-    if (level == 7 && screen >= 10 && screen <= 12) {
-        // L7 screens 10-12 floor (FUN_25b2_000c, screen gate at 0x0047-0x00ae):
-        // for si in {0..320 step 64} stamp DUR idx 29 (dx=0, dy=81, w=64) at
-        // (si, 79), a continuous floor at y=160 (the si=320 stamp clips to
-        // nothing, as Collision_SetPixel's x check at 0x00f3).  idx 31 has no
-        // segments.  The S9->10 warp is the only way in, and without this floor
-        // the player falls through the lava.
-        for (const int si : {0, 64, 128, 192, 256, 320}) {
-            if (29 < static_cast<int>(g.dur.tiles.size()))
-                g.state.collision.stamp_tile(g.dur.tiles[29].segments, si,
-                                             79);
-        }
-    }
-    if (tile_screen >= 0 &&
-        tile_screen < static_cast<int>(g.tiles.screens.size())) {
-        for (const auto& tp : g.tiles.screens[static_cast<std::size_t>(
-                 tile_screen)].tiles) {
-            const int idx = resolve_sprite_idx(level, tp.sprite_idx);
-            if (idx < 0) continue;   // alias chain says skip (draw + collision)
-            if (idx < static_cast<int>(g.dur.tiles.size())) {
-                g.state.collision.stamp_tile(
-                    g.dur.tiles[static_cast<std::size_t>(idx)].segments,
-                    tp.x, tp.y);
-            }
-        }
-    }
+    stamp_screen_collision(g, screen, g.state.collision);
 
     // Render tile list from the shared pure constructor (screen_tiles.cpp),
     // identical for bind and peek.
@@ -361,6 +369,33 @@ void bind_screen(Loaded& g, int screen) {
         screen_tile_ctx(g, g.render.tile_sprites), screen, g.render.tiles);
     bind_store(g, screen);
     g.state.current_screen = screen;
+    g.visited.insert(store_key(g, screen));
+    refresh_margin_walkers(g);
+}
+
+void refresh_margin_walkers(Loaded& g) {
+    systems::MarginWalkers& m = g.state.margin;
+    m.mode = g.margin_mode_of ? g.margin_mode_of() : systems::MarginMode::kStill;
+    m.left = systems::MarginSide{};
+    m.right = systems::MarginSide{};
+    if (m.mode == systems::MarginMode::kStill) return;
+    const PeekNeighbors nb = widescreen_neighbors(
+        g.config.internal_id, g.state.current_screen, g.state.secret_flag != 0,
+        static_cast<int>(g.tiles.screens.size()));
+    const auto fill = [&g](systems::MarginSide& side, int screen) {
+        if (screen < 0) return;
+        side.screen = screen;
+        stamp_screen_collision(g, screen, side.collision);
+        // Nothing has woken on a screen not yet visited.
+        if (g.visited.count(store_key(g, screen)) == 0) return;
+        const auto it = g.store.find(store_key(g, screen));
+        if (it == g.store.end()) return;
+        side.walkers =
+            systems::choose_walkers(it->second, g.state.l3a_phase_counter);
+        side.resting = systems::choose_resting(it->second);
+    };
+    fill(m.left, nb.left);
+    fill(m.right, nb.right);
 }
 
 std::unique_ptr<presentation::StaticBgWarmer> start_neighbour_bg_warm(
@@ -483,8 +518,13 @@ bool peekable_monster(const core::Entity& e) {
              e.respawns <= 0);
 }
 
-// `m` as it shows at its spawn post (init_x/init_y), walking.
+// `m` as it shows at its spawn post (init_x/init_y): walking, or a level 7
+// sleeper lying there asleep, as on its own screen.
 void place_at_spawn_post(core::Entity& m) {
+    if (systems::is_l7_asleep(m)) {
+        systems::lay_l7_asleep(m);
+        return;
+    }
     m.x = m.init_x;
     m.y = m.init_y;
     m.visible = true;
@@ -599,17 +639,24 @@ void compose_surface_screen_wide_native(
         st, ra, margin, /*left=*/nullptr, /*right=*/nullptr, backdrop, wide);
 }
 
-// Loader phases.  `entry_data` looks up archive entries; art and table phases
-// return false for a missing file.
+// Loader phases.  `entry_data` looks up archive entries, nullptr where
+// absent; `needed` throws GameFilesError for one the level cannot do without.
 using EntryLookup =
     std::function<const std::vector<std::uint8_t>*(const std::string&)>;
 
+const std::vector<std::uint8_t>& needed(const EntryLookup& entry_data,
+                                        const std::string& name) {
+    const auto* d = entry_data(name);
+    if (d == nullptr)
+        throw prepare::GameFilesError(name + " is missing from the archives");
+    return *d;
+}
+
 // Decode the level's art: charset, entity sprites, backdrops, tile banks.
-bool load_level_art(Loaded& g, const std::vector<std::uint8_t>& exe,
+void load_level_art(Loaded& g, const std::vector<std::uint8_t>& exe,
                     const EntryLookup& entry_data, int internal_level) {
-    const auto* font = entry_data("CHARSET1.MAT");
-    const auto* spr = entry_data(g.config.sprite_mat);
-    if (font == nullptr || spr == nullptr) return false;
+    const auto* font = &needed(entry_data, "CHARSET1.MAT");
+    const auto* spr = &needed(entry_data, g.config.sprite_mat);
     g.charset = formats::load_mat_sprites(font, "CHARSET1.MAT");
     const auto* fond = (g.config.background_pc1 != nullptr)
                            ? entry_data(g.config.background_pc1) : nullptr;
@@ -620,9 +667,8 @@ bool load_level_art(Loaded& g, const std::vector<std::uint8_t>& exe,
     g.surface_tiles.clear();
     for (const char* mat : g.config.tile_mats) {
         if (mat == nullptr) continue;
-        const auto* d = entry_data(mat);
-        if (d == nullptr) return false;
-        const auto sprites = formats::load_mat_sprites(d, mat);
+        const auto sprites =
+            formats::load_mat_sprites(&needed(entry_data, mat), mat);
         g.surface_tiles.insert(g.surface_tiles.end(), sprites.begin(),
                                sprites.end());
     }
@@ -661,17 +707,14 @@ bool load_level_art(Loaded& g, const std::vector<std::uint8_t>& exe,
             }
         }
     }
-    return true;
 }
 
 // EXE tables + collision map: tile table, DUR, object / cave / secret screen
 // lists, monster tables, ending picture.
-bool load_level_tables(Loaded& g, const std::vector<std::uint8_t>& exe,
+void load_level_tables(Loaded& g, const std::vector<std::uint8_t>& exe,
                        const EntryLookup& entry_data, int internal_level) {
     g.tiles = prepare::read_tile_table(exe, internal_level);
-    const auto* durd = entry_data(g.config.dur_file);
-    if (durd == nullptr) return false;
-    g.dur = formats::parse_dur(*durd);
+    g.dur = formats::parse_dur(needed(entry_data, g.config.dur_file));
     g.object_screens =
         prepare::read_object_table(exe, g.config.object_table_ds);
     g.cave_screens = prepare::read_object_table(exe, 0x29E2);
@@ -680,7 +723,6 @@ bool load_level_tables(Loaded& g, const std::vector<std::uint8_t>& exe,
     if (const auto* te = entry_data("THEEND.PC1")) {
         g.theend = formats::parse_pc1(*te);
     }
-    return true;
 }
 
 // Per-level reset.  Returns the screen to bind: `start_screen` clamped to the
@@ -738,8 +780,8 @@ int reset_level_state(Loaded& g, int internal_level, int start_screen) {
     return entry_screen;
 }
 
-bool load_level_impl(const std::filesystem::path& dir, Loaded& g,
-                     int internal_level, int start_screen) {
+bool load_level(const std::filesystem::path& dir, Loaded& g,
+                int internal_level, int start_screen) {
     const LevelConfig* cfg = nullptr;
     for (const auto& c : kLevels) {
         if (c.internal_id == internal_level) cfg = &c;
@@ -748,16 +790,17 @@ bool load_level_impl(const std::filesystem::path& dir, Loaded& g,
     g.config = *cfg;
     // HISTORIK.EXE, or PREH.SQZ decoded (GOG / CD distributions).
     const auto exe = prepare::load_game_executable(dir);
-    if (exe.empty()) return false;
+    if (exe.empty())
+        throw prepare::GameFilesError(
+            "HISTORIK.EXE (or PREH.SQZ) cannot be read");
     install_exe_game_data(exe);
     const prepare::GameArchives archives(dir);
 
     auto entry_data = [&](const std::string& name)
         -> const std::vector<std::uint8_t>* { return archives.entry(name); };
 
-    if (!load_level_art(g, exe, entry_data, internal_level)) return false;
-
-    if (!load_level_tables(g, exe, entry_data, internal_level)) return false;
+    load_level_art(g, exe, entry_data, internal_level);
+    load_level_tables(g, exe, entry_data, internal_level);
 
     // Reset enhanced-mode bubble state and HD asset cache for the new level.
     const int entry_screen =
@@ -766,18 +809,6 @@ bool load_level_impl(const std::filesystem::path& dir, Loaded& g,
     return true;
 }
 
-// Format parsers throw on corrupt files; report one "could not load" message
-// instead of terminating.
-bool load_level(const std::filesystem::path& dir, Loaded& g,
-                int internal_level, int start_screen) {
-    try {
-        return load_level_impl(dir, g, internal_level, start_screen);
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "game: failed to parse game files in %s: %s\n",
-                     dir.string().c_str(), e.what());
-        return false;
-    }
-}
 
 void warm_level_sprites(Loaded& g, int hd_scale, const std::string& profile) {
     const auto t0 = SDL_GetPerformanceCounter();
